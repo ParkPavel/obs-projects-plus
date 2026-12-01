@@ -10,6 +10,7 @@ import { page, homepage, escapeHtml, repoUrl } from './site/layout.mjs';
 import { safeHref, resolveRepoReference, readRepoFile, readPublicMedia, readDocumentationSource, writeRepoFile, documentationRoutes } from './site/paths.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const { version } = JSON.parse(await fs.readFile(path.join(root, 'manifest.json'), 'utf8'));
 const check = process.argv.includes('--check');
 const e = escapeHtml;
 const sources = [
@@ -75,7 +76,7 @@ for (const source of sources) {
 }
 for (const [device, shots] of Object.entries(screenshots)) for (const [file] of shots) media.set(screenshotPath(device,file),`images/${device}/${file}`);
 for (const [target,source] of media) outputs.set(target,await readPublicMedia(root,source));
-for(const [lang,t] of Object.entries(languages))outputs.set(t.home,page({lang,t,title:t.title,description:t.description,body:homepage(lang,t),canonical:t.home}));
+for(const [lang,t] of Object.entries(languages))outputs.set(t.home,page({lang,t,title:t.title,description:t.description,body:homepage(lang,t,version),canonical:t.home}));
 outputs.set('search-index.json',JSON.stringify(index)+'\n');
 outputs.set('.nojekyll','');
 const manifest={schemaVersion:1,sourceVersion:JSON.parse(await fs.readFile(path.join(root,'package.json'),'utf8')).version,

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Projects Plus 3.7.3 и 3.7.4"><meta name="color-scheme" content="light dark">
+<meta name="referrer" content="strict-origin-when-cross-origin"><title>Projects Plus 3.7.3 и 3.7.4 · Projects Plus</title>
+<meta property="og:type" content="website"><meta property="og:title" content="Projects Plus 3.7.3 и 3.7.4"><meta property="og:description" content="Projects Plus 3.7.3 и 3.7.4"><meta property="og:url" content="https://parkpavel.github.io/obs-projects-plus/read/next-versions-ru.html"><meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://parkpavel.github.io/obs-projects-plus/read/next-versions-ru.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/site.css">
+<script type="module" src="../assets/site.js"></script></head>
+<body data-prefix="../" data-language="ru"><a class="skip-link" href="#main">К содержимому</a>
+<header class="site-header"><a class="wordmark" href="../index.html" aria-label="Projects Plus"><span class="brand-icon" aria-hidden="true">P<span>+</span></span>Projects Plus</a>
+<nav aria-label="Основная навигация"><a href="../index.html#ideas">Сад идей</a><a href="../read/user-guide.html">Документация</a><a href="../index.html#screenshots">Скриншоты</a><a class="nav-support" href="https://web.tribute.tg/d/Sh6">♡ Поддержать</a><a class="language" href="../read/next-versions.html" hreflang="en">English</a><a class="nav-github" href="https://github.com/ParkPavel/obs-projects-plus">GitHub ↗</a></nav></header>
+<main id="main" class="doc-layout"><aside class="doc-sidebar"><a href="../index.html">← Все возможности</a><strong>На этой странице</strong><nav aria-label="На этой странице"><a href="#373-синхронизация-бэкапы-и-обмен-проектами">3.7.3: синхронизация, бэкапы и обмен проектами</a><a href="#374-проект-ближе-к-мобильному-устройству">3.7.4: проект ближе к мобильному устройству</a><a href="#как-участвовать">Как участвовать</a></nav></aside><article class="doc-article"><p class="doc-version">Документация исходного кода; установленный выпуск может отличаться.</p><h1 id="projects-plus-373-и-374">Projects Plus 3.7.3 и 3.7.4</h1>
+<p><a href="../read/next-versions.html">English</a> · <a href="../read/roadmap-ru.html">План развития</a></p>
+<p>Возможности переноса 3.7.3 описаны в <a href="../read/development-3.7.3-ru.html">руководстве</a>. Версия 3.7.4 остаётся в планах.</p>
+<h2 id="373-синхронизация-бэкапы-и-обмен-проектами">3.7.3: синхронизация, бэкапы и обмен проектами</h2>
+<p><strong>data.json остаётся основным хранилищем настроек</strong>, а плагин продолжает работать с моделью в памяти. Добавляем синхронизацию подтверждённых настроек в видимую папку: её можно читать, копировать средствами файловой системы, использовать для восстановления и редактировать ИИ-инструментами. Обратное применение правок проходит валидацию и проверку конфликтов.</p>
+<p>Для передачи готовим ZIP с конфигурацией и выбранными заметками/вложениями. Получатель выбирает папку; импорт проверяет состав, распаковывает пакет, перепривязывает связи и регистрирует проект. Для проектов по тегам сохраняется подбор по тегам с проверкой совпадений в новом хранилище. После успеха можно оставить исходный архив или удалить его через доступную корзину.</p>
+<p>Зеркало и версионный бэкап имеют разные задачи: история снимков нужна для восстановления прежних состояний. Копия одних настроек не заменяет бэкап заметок; папка на том же диске не защищает от потери всего хранилища. Поддерживаемые способы отправки ZIP проверим на реальных устройствах.</p>
+<p><a href="../read/plan-3.7.3-ru.html">Архитектура, этапы и приёмка 3.7.3</a>.</p>
+<h2 id="374-проект-ближе-к-мобильному-устройству">3.7.4: проект ближе к мобильному устройству</h2>
+<p>Следующее направление — компактные представления элементов проекта, системные мобильные виджеты и напоминания о событиях на выбранных устройствах.</p>
+<p>Сначала исследуем реальные возможности iOS/Android: фон, разрешения, обновление данных и нативную интеграцию. Виджеты внутри Obsidian и на домашнем экране ОС — разные задачи. Доставку уведомлений при закрытом приложении нельзя обещать одним JS-таймером.</p>
+<p><a href="../read/plan-3.7.4-ru.html">Исследовательский план 3.7.4</a>.</p>
+<h2 id="как-участвовать">Как участвовать</h2>
+<p>Особенно полезны примеры проектов, которые вы хотели бы передавать, необходимые зависимости шаблонов и сценарии управления через ИИ. Для виджетов — конкретный элемент, платформа и ожидаемое действие; для напоминаний — когда, на каких устройствах и что должно происходить без связи.</p>
+<p><a href="https://github.com/ParkPavel/obs-projects-plus/issues/new">Предложить сценарий</a> · <a href="https://web.tribute.tg/d/Sh6">Поддержать разработку через Tribute</a>.</p>
+<p class="doc-source"><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/docs/next-versions-RU.md">Исходник страницы ↗</a></p></article></main>
+<footer class="site-footer"><a class="wordmark" href="../index.html">Projects Plus</a><p>Открытый проект Park Pavel. Основан на Obsidian Projects Маркуса Олссона.</p><div><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/LICENSE">Apache-2.0</a><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/NOTICE">Attribution</a><a href="https://web.tribute.tg/d/Sh6">♡ Поддержать проект</a><a href="https://github.com/ParkPavel/obs-projects-plus/issues">Обратная связь</a></div></footer>
+<aside class="search-panel" aria-label="Поиск по документации"><label for="doc-search">Поиск по документации</label><div class="search-input-wrap"><input id="doc-search" type="search" placeholder="Поиск…" autocomplete="off" aria-controls="search-results"><kbd>/</kbd></div><ul id="search-results" hidden></ul><p id="search-status" role="status" aria-live="polite" data-empty="Ничего не найдено. Попробуйте «календарь», «formula» или «источник»."></p></aside>
+</body></html>

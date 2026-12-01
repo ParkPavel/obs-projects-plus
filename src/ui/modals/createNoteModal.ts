@@ -34,6 +34,8 @@ export function newNotesFolder(project: ProjectDefinition): string {
   if (project.dataSource.kind === "folder") {
     return project.dataSource.config.path;
   }
+  if (project.dataSource.kind === "tag") return project.dataSource.config.folder ?? "";
+  if (project.dataSource.kind === "native-query" && project.dataSource.config.from.kind === "tag") return project.dataSource.config.from.folder ?? "";
 
   if (
     project.dataSource.kind === "native-query" &&

@@ -167,7 +167,6 @@ export function demoProjects(ids: DemoIds): ProjectDefinition[] {
     Object.assign({}, DEFAULT_PROJECT, {
       name,
       id,
-      path,
       dataSource: { kind: "folder", config: { path, recursive: false } },
       fieldConfig,
       views,

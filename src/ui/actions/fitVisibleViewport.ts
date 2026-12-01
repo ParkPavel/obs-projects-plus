@@ -1,11 +1,7 @@
 import { onKeyboardChange, visibleViewport } from "src/ui/utils/visibleViewport";
 import { remAt, rootFontPx } from "src/ui/utils/cssLength";
 
-/**
- * Keep a body-portalled mobile layer inside its OWN keyboard-visible window.
- * w4-input: "visible" ends at the keyboard Obsidian reports (visibleViewport),
- * and the layer is placed again when that keyboard comes or goes.
- */
+/** Keep the body-portalled layer and its focused field above the mobile keyboard. */
 export function fitVisibleViewport(node: HTMLElement, boundsOf = visibleViewport) {
   const view = node.ownerDocument.defaultView ?? window;
   const viewport = view.visualViewport;
@@ -19,7 +15,11 @@ export function fitVisibleViewport(node: HTMLElement, boundsOf = visibleViewport
     const active = node.ownerDocument.activeElement as HTMLElement | null;
     if (active && node.contains(active)) {
       const rect = active.getBoundingClientRect();
-      if (rect.top < bounds.top || rect.bottom > bounds.bottom) active.scrollIntoView({ block: "nearest", behavior: "auto" });
+      const scroller = active.closest(".ppp-transfer-body");
+      const inner = scroller?.getBoundingClientRect();
+      const top = inner?.height ? Math.max(bounds.top, inner.top) : bounds.top;
+      const bottom = inner?.height ? Math.min(bounds.bottom, inner.bottom) : bounds.bottom;
+      if (rect.top < top || rect.bottom > bottom) active.scrollIntoView({ block: "nearest", behavior: "auto" });
     }
   }
   place();

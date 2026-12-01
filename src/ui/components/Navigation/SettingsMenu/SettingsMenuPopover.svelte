@@ -62,6 +62,7 @@
     projectChange: ProjectId;
     viewChange: ViewId;
     addProject: void;
+    manageProjects: void;
     createDemo: void;
     editProject: ProjectId;
     deleteProject: ProjectId;
@@ -294,6 +295,7 @@
 
       <div class="tab-content">
         {#if activeTab === "projects"}
+          <button type="button" on:click={() => dispatch("manageProjects")}>{$i18n.t("project-manager.manage")}</button>
           <ProjectTab
             {projects}
             {projectId}

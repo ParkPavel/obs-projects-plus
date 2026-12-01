@@ -14,13 +14,14 @@ import "dayjs/locale/zh-cn";
 import "./ui/tokens/tokens.css";
 
 import { either } from "fp-ts";
-import { Plugin, TFile, TFolder, WorkspaceLeaf, addIcon, Notice } from "obsidian";
+import { Plugin, TFile, TFolder, WorkspaceLeaf, addIcon, Notice, type App } from "obsidian";
 import { createDataRecord, createProject } from "src/lib/dataApi";
 import { api } from "src/lib/stores/api";
 import { i18n, syncLocale } from "src/lib/stores/i18n";
 import { app, plugin } from "src/lib/stores/obsidian";
 import { watchViewport } from "src/lib/stores/ui";
 import { settings } from "src/lib/stores/settings";
+import { refreshPendingImportIsolation, samePendingImport } from "src/lib/projectFiles/pendingImportIsolation";
 import { CreateNoteModal } from "src/ui/modals/createNoteModal";
 import { CreateProjectModal } from "src/ui/modals/createProjectModal";
 import { createDemoWithNotices } from "src/ui/app/onboarding/demoRun";
@@ -73,6 +74,7 @@ import {
   type Preservation,
 } from "src/lib/settings/settingsEpisode";
 import { canonical, classifyDisk } from "src/lib/settings/settingsVerify";
+import { ProjectFilesController } from "src/ui/projectFiles/controller";
 import type {
   EpisodeEntry,
   WriteOutcome,
@@ -147,6 +149,7 @@ export default class ProjectsPlusPlugin extends Plugin {
   private fileSystemWatcher?: ObsidianFileSystemWatcher;
   /** #185: the only thing in the plugin that writes `data.json`. */
   private settingsWriter?: SettingsWriter<LatestProjectsPluginSettings>;
+  projectFiles?: ProjectFilesController;
   /**
    * #185: the exact object `loadSettings` put into the store. The writer is
    * primed with THIS reference, so the echo firing is recognised by identity
@@ -156,6 +159,7 @@ export default class ProjectsPlusPlugin extends Plugin {
   /** #185: version found on disk when it differed from the current one. */
   private migratedFromVersion: number | null = null;
   private formulaSettingsMigrated = false;
+  private transferNormalizationBase: string | null = null;
   /**
    * #199: the canonical form of what `data.json` last held, as far as this
    * plugin knows. It is what separates "our write did not land" from "someone
@@ -199,6 +203,18 @@ export default class ProjectsPlusPlugin extends Plugin {
 
     // Helper function for translation.
     const { t } = get(i18n);
+
+    // Existing views must not acquire incomplete imports during restoration.
+    let pendingImportReported = false;
+    let initialImportState = true;
+    this.register(settings.subscribe(value => {
+      const state = refreshPendingImportIsolation(value.preferences.projectFiles, this.app.vault.configDir);
+      const invalid = state === "invalid";
+      if (invalid && !pendingImportReported) new Notice(t("project-files.pending-invalid"), 15000);
+      else if (initialImportState && state === "pending") new Notice(t("project-files.pending-recovery"), 15000);
+      pendingImportReported = invalid;
+      initialImportState = false;
+    }));
 
     this.addSettingTab(new ProjectsSettingTab(this.app, this));
 
@@ -314,15 +330,7 @@ export default class ProjectsPlusPlugin extends Plugin {
     this.addCommand({
       id: "create-project",
       name: t("commands.create-project.name"),
-      callback: () => {
-        new CreateProjectModal(
-          this.app,
-          t("modals.project.create.title"),
-          t("modals.project.create.cta"),
-          (project) => settings.addProject(project),
-          createProject()
-        ).open();
-      },
+      callback: () => this.openProjectCreator(),
     });
 
     // w4-p12: where the start-up's time went, as text a phone can paste.
@@ -471,7 +479,7 @@ export default class ProjectsPlusPlugin extends Plugin {
     // One writer owns data.json. Its injected save checks the base inside the
     // adapter's queue (#213); the status remains out of band under coalescing.
     const writer = createSettingsWriter<LatestProjectsPluginSettings>({
-      save: (value) => this.saveSettingsWithCheck(value),
+      save: (value, guard) => this.saveSettingsWithCheck(value, guard),
       // #199: a host write resolving is a claim, not a fact. A live run with
       // `data.json` made read-only had it report success while the file did
       // not change — and #185's whole visibility hangs off a rejection that
@@ -486,6 +494,38 @@ export default class ProjectsPlusPlugin extends Plugin {
       onStatus: (status) => saveStatus.set(status),
     });
     this.settingsWriter = writer;
+    const flushProjectSettings = async (explicit = false) => {
+      await writer.flush();
+      const loaded = this.loadedSettings;
+      if (!explicit || this.settingsWriter !== writer || !loaded || get(settings) !== loaded || writer.hasPending() ||
+          this.transferNormalizationBase === null || this.transferNormalizationBase !== this.confirmedOnDisk) return;
+      // An explicit transfer needs a confirmed revision. The existing writer
+      // verifies the original bytes again before persisting the load defaults.
+      this.transferNormalizationBase = null;
+      writer.pushNow(loaded);
+      await writer.flush();
+    };
+    this.projectFiles = new ProjectFilesController(this, flushProjectSettings, () => this.confirmedOnDisk, {
+      read: async () => {
+        await flushProjectSettings(true);
+        const value = get(settings), path = settingsFilePath(this.manifest.dir);
+        if (!path || this.settingsWriter !== writer) throw new Error("Project settings unavailable");
+        const raw: unknown = JSON.parse(await this.app.vault.adapter.read(path));
+        if (this.settingsWriter !== writer || get(settings) !== value || canonical(raw) !== canonical(value) || canonical(raw) !== this.confirmedOnDisk) throw new Error("Project settings not confirmed");
+        return value;
+      },
+      commit: (expected, candidate, guard = () => true) => writer.commitCandidate(expected, candidate,
+        () => this.settingsWriter === writer && get(settings) === expected && this.confirmedOnDisk === canonical(expected) && guard(),
+        value => { if (this.settingsWriter !== writer || !guard()) throw new Error("Project operation retired"); settings.set(value); }),
+      pending: expected => {
+        const preferences = get(settings).preferences.projectFiles;
+        return this.settingsWriter === writer && !!preferences && expected.journal.startsWith(preferences.root + "/Incoming/") && samePendingImport(preferences.pendingImport, expected);
+      },
+    }, id => {
+      this.activateView(id);
+      const host = this.app as App & { setting?: { activeTab?: { id?: string }; close?: () => void } };
+      if (host.setting?.activeTab?.id === this.manifest.id) host.setting.close?.();
+    });
     setSaveRetryHandler(() => writer.retry());
 
     // The chip lives in `CompactNavBar`, which exists only inside the Projects
@@ -751,14 +791,15 @@ export default class ProjectsPlusPlugin extends Plugin {
 
   /** The writer's only mutation primitive; refusal keeps its queued value. */
   private async saveSettingsWithCheck(
-    value: LatestProjectsPluginSettings
+    value: LatestProjectsPluginSettings,
+    guard?: () => boolean
   ): Promise<void | typeof SETTINGS_WRITE_REFUSED> {
     const path = settingsFilePath(this.manifest.dir);
     if (path === null) throw new Error("cannot determine the plugin settings path");
     const result = await saveCheckedSettings(this.app.vault.adapter, path, {
       canonical: this.confirmedOnDisk,
       raw: this.confirmedRawOnDisk,
-    }, value);
+    }, value, guard);
     if (result === SETTINGS_WRITE_REFUSED) this.scheduleSettingsReconciliation();
     return result;
   }
@@ -814,6 +855,8 @@ export default class ProjectsPlusPlugin extends Plugin {
     // load, which does not rewrite the file for filling in a default.
     this.confirmedOnDisk = adoption.base;
     this.confirmedRawOnDisk = null;
+    this.transferNormalizationBase = !adoption.carried && !adoption.formulasMigrated && canonical(adoption.settings) !== adoption.base
+      ? adoption.base : null;
     settings.set(adoption.settings);
     if (adoption.carried || adoption.formulasMigrated) {
       // The one merged field (user's decision, 2026-09-07): a project's
@@ -1174,6 +1217,7 @@ export default class ProjectsPlusPlugin extends Plugin {
       if (verdict === "confirmed") {
         this.confirmedOnDisk = canonical(value);
         this.confirmedRawOnDisk = null;
+        this.projectFiles?.onConfirmed(value);
         return "confirmed";
       }
       if (verdict === "superseded") {
@@ -1296,6 +1340,9 @@ export default class ProjectsPlusPlugin extends Plugin {
     this.confirmedRawOnDisk = null;
     const migration = await this.prepareCurrentFormulas(result.right, raw);
     this.formulaSettingsMigrated = migration !== result.right;
+    if (raw !== null && this.migratedFromVersion === null && !this.formulaSettingsMigrated && canonical(migration) !== this.confirmedOnDisk) {
+      this.transferNormalizationBase = this.confirmedOnDisk;
+    }
     this.publishSettings(migration);
   }
 
@@ -1321,9 +1368,13 @@ export default class ProjectsPlusPlugin extends Plugin {
     settings.set(value);
   }
 
-  /**
-   * activateView opens the main Projects view in a new workspace leaf.
-   * */
+  openProjectCreator(): void {
+    const t = get(i18n).t;
+    new CreateProjectModal(this.app, t("modals.project.create.title"), t("modals.project.create.cta"),
+      project => settings.addProject(project), createProject()).open();
+  }
+
+  /** Opens the main Projects view in a workspace leaf. */
   activateView(projectId?: ProjectId, viewId?: ViewId): void {
     const leaf = this.getOrCreateLeaf();
 

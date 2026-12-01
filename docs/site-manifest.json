@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceVersion": "3.7.2",
+  "sourceVersion": "3.7.3",
   "generator": "node scripts/build-docs-site.mjs",
   "sources": [
     "README.md",
@@ -21,6 +21,18 @@
     "docs/architecture.md",
     "docs/development-3.7.1-RU.md",
     "docs/development-3.7.1.md",
+    "docs/development-3.7.3-RU.md",
+    "docs/development-3.7.3.md",
+    "docs/next-versions-RU.md",
+    "docs/next-versions.md",
+    "docs/plan-3.7.3-RU.md",
+    "docs/plan-3.7.3.md",
+    "docs/plan-3.7.4-RU.md",
+    "docs/plan-3.7.4.md",
+    "docs/project-management-ux-3.7.3-RU.md",
+    "docs/project-management-ux-3.7.3.md",
+    "docs/project-transfer-architecture-3.7.3-RU.md",
+    "docs/project-transfer-architecture-3.7.3.md",
     "docs/release-3.7.2-RU.md",
     "docs/release-3.7.2.md",
     "docs/site-maintenance-RU.md",
@@ -37,27 +49,27 @@
   "files": [
     {
       "name": "read/project-readme.html",
-      "sha256": "208338ed2896831ccb0da819750adf7d60c6eeb0ec0fee96bb6e2aa80efc5d54"
+      "sha256": "1e3f7d92b97c415153c353eed556b4fc2afaf2685b776b523ed89c7ded5651ef"
     },
     {
       "name": "read/readme-ru.html",
-      "sha256": "f8e14ef15cb53507c4a851c664950a0b274d72487ce7ead0710dd516fdfda99a"
+      "sha256": "6b0ec3c29a4b91178e00060a0b8e7e7d181c9699154f7f632b6fbcdca908aebc"
     },
     {
       "name": "read/changelog.html",
-      "sha256": "5ce2943d6495e16046285f2e2b5bd6d8ba310deec11e3022725e1b4207ce30bf"
+      "sha256": "96d860cf0d9a6a84695023476696fe4241bd81eb9c11df29d2093e063a8cf58e"
     },
     {
       "name": "read/changelog-ru.html",
-      "sha256": "09f1a7325c365c344624968000c67f27d18702aa972a5ba9e062cc5858f6a993"
+      "sha256": "b2a974a37150451d772112faec64719d96bed0cc6218c6cdc7a2ef6a7a65fc15"
     },
     {
       "name": "read/roadmap.html",
-      "sha256": "d3fc1336599404c272a0457d348a799476b295c680f368d777053f236bbb0297"
+      "sha256": "99f14e09bd71cd99678e1ffd4dac860bee86aa6fc40bffc4275334be8e477bb4"
     },
     {
       "name": "read/roadmap-ru.html",
-      "sha256": "ecd30a84e9ae75a51797997d12a1a1ca89dbf30865ed0f782111c126e52bd5a1"
+      "sha256": "a343d6c687cb8c99b2f3b874c6bbfc922103d1b62645b2c15f0baf2cc7e55c98"
     },
     {
       "name": "read/contributing.html",
@@ -81,7 +93,7 @@
     },
     {
       "name": "read/readme.html",
-      "sha256": "5451fb3445afc4137a8bcde88a324c638f1d9853a79b1ce1daaa98d547452b1a"
+      "sha256": "72b333b7dd4483f517ade1a61b5dc8ae68a1a5878e1f625c50d11900ec422589"
     },
     {
       "name": "read/api-ru.html",
@@ -106,6 +118,54 @@
     {
       "name": "read/development-3.7.1.html",
       "sha256": "257cb239086d6846810e6a24c609c3cbf10e35cb05953a66d7acbc1a6f4c2713"
+    },
+    {
+      "name": "read/development-3.7.3-ru.html",
+      "sha256": "0fb7a2fa05947848c051870df610c1e82a492ac360a7211d5475f613909965c4"
+    },
+    {
+      "name": "read/development-3.7.3.html",
+      "sha256": "b600496e1a4e91db876983e93f8fa775ec5757608e284a05aa00da051a1f017c"
+    },
+    {
+      "name": "read/next-versions-ru.html",
+      "sha256": "b5ebc3265366bb9d97bf29618e67bbc5362cb5db72007906d4afaa2f1e38301c"
+    },
+    {
+      "name": "read/next-versions.html",
+      "sha256": "2abb24324019d6526f2497e51252304e8ed743156642a34dcae2e0f4714c74a7"
+    },
+    {
+      "name": "read/plan-3.7.3-ru.html",
+      "sha256": "a20e207ab119f111f827fff7d645cb3dda1932a343b97f0f564eb33371030994"
+    },
+    {
+      "name": "read/plan-3.7.3.html",
+      "sha256": "9dcf163d9f0b1307811ef731ba146c7f9a3bc8632d84f5e0db4662e9e958f184"
+    },
+    {
+      "name": "read/plan-3.7.4-ru.html",
+      "sha256": "722d67be388bc393421002d43721647977da0d968d8ae86e6ef8fcec7e2dfd6f"
+    },
+    {
+      "name": "read/plan-3.7.4.html",
+      "sha256": "4fe239ec4d68047a3db17eaa8986d9f24ab12f5de9b1ca8619502135bc3d3576"
+    },
+    {
+      "name": "read/project-management-ux-3.7.3-ru.html",
+      "sha256": "b8c7e864cb649e4c98f1f8dfe92b00bc1c898f620361c3ba1081acdf6d341ae7"
+    },
+    {
+      "name": "read/project-management-ux-3.7.3.html",
+      "sha256": "f73ac418b0104f87a4d67ae56b6c53fbc60ecaeece587d3954ae1b2a176b2197"
+    },
+    {
+      "name": "read/project-transfer-architecture-3.7.3-ru.html",
+      "sha256": "cd48534b83983318db77874b0c0f03c97d39e474330496a57dd1aa33710cb022"
+    },
+    {
+      "name": "read/project-transfer-architecture-3.7.3.html",
+      "sha256": "603b2016aab39cd11698876846f37742a38585fa82192e1b0c97cc67c99d100b"
     },
     {
       "name": "read/release-3.7.2-ru.html",
@@ -213,15 +273,15 @@
     },
     {
       "name": "index.html",
-      "sha256": "d9df79a74411e99620061c26aebe6cdef4ea2aad04f6b3ba7bb41f54318f6b86"
+      "sha256": "bcda755d15c15e82af004236ebaf1d0029422ae4291b7ad3595ed21eb29c5678"
     },
     {
       "name": "en.html",
-      "sha256": "cfc1441beb4a4f8162ae4e5f1cc50fed8601f107cef33eeca98b9cf199fddfae"
+      "sha256": "05289fa5b700827ff2e4250a7b37a3680d7204ba7adcb748b1d5101e5630ee39"
     },
     {
       "name": "search-index.json",
-      "sha256": "7bfaab0d42c9e69517e97d9e3ab4a7f5d47393bb404397e7d09f0d0ce10cc6cf"
+      "sha256": "37393dff0a046ab4b982814d13d91d3d3ab197eb36a2064431c4c1ee244211cd"
     },
     {
       "name": ".nojekyll",

@@ -1,3 +1,4 @@
+import { normalizePath } from "obsidian";
 import type { IFileSystem } from "src/lib/filesystem/filesystem";
 import { normalizeTag } from "src/lib/helpers";
 import type {
@@ -24,12 +25,14 @@ export class TagDataSource extends FrontMatterDataSource {
       return false;
     }
 
-    if (this.project.excludedNotes?.includes(path)) {
+    if (this.project.excludedNotes?.includes(path) || this.isProjectCopy(path)) {
       return false;
     }
 
     const tag = normalizeTag(this.project.dataSource.config.tag);
     if (!tag) return false;
+    const folder = this.project.dataSource.config.folder;
+    if (folder && folder !== "/" && !normalizePath(path).startsWith(normalizePath(folder) + "/")) return false;
 
     const file = this.fileSystem.getFile(path);
 
@@ -37,7 +40,7 @@ export class TagDataSource extends FrontMatterDataSource {
       const fileTags = file.readTags();
       if (this.project.dataSource.config.hierarchy) {
         for (const fileTag of fileTags) {
-          if (fileTag.startsWith(tag)) {
+          if (fileTag === tag || fileTag.startsWith(tag + "/")) {
             return true;
           }
         }

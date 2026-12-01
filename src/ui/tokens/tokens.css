@@ -745,6 +745,76 @@ body {
   min-width: 0;
 }
 
+/* Shared transfer forms retain native theme and one scroll area. */
+.ppp-transfer-modal .modal {
+  min-width: 0;
+  max-width: 100%;
+}
+.ppp-transfer-modal .modal-content {
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+}
+.ppp-transfer-modal :is(.setting-item-info, .setting-item-control) {
+  min-width: 0;
+  max-width: 100%;
+}
+.ppp-transfer-modal .setting-item-control { flex-wrap: wrap; }
+.ppp-transfer-file-options > .setting-item { flex-direction: column; align-items: stretch; gap: var(--size-4-2); }
+.ppp-transfer-file-options > .setting-item .setting-item-control { justify-content: flex-start; }
+.ppp-transfer-modal button {
+  white-space: normal;
+  height: auto;
+  min-height: var(--ppp-touch-target-min);
+  overflow-wrap: anywhere;
+}
+.ppp-transfer-viewport {
+  box-sizing: border-box;
+  padding: max(var(--size-4-2), env(safe-area-inset-top, 0rem))
+    max(var(--size-4-2), env(safe-area-inset-right, 0rem))
+    max(var(--size-4-2), calc(env(safe-area-inset-bottom, 0rem) - var(--keyboard-height, 0rem)))
+    max(var(--size-4-2), env(safe-area-inset-left, 0rem));
+}
+.ppp-transfer-viewport .modal {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+}
+.ppp-transfer-viewport .modal-content { overflow-y: auto; }
+.ppp-transfer-modal .ppp-transfer-flow {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 70vh;
+}
+.ppp-transfer-viewport .ppp-transfer-flow { flex: 1 1 auto; max-height: 100%; }
+.ppp-transfer-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.ppp-transfer-body > p:first-child { margin-top: 0; color: var(--text-muted); }
+.ppp-transfer-status:empty, .ppp-transfer-documents:empty { margin: 0; }
+.ppp-transfer-status:not(:empty) { margin-block: var(--size-4-3); }
+.ppp-transfer-actions { flex: none; padding-top: var(--size-4-2); border-top: var(--border-width) solid var(--background-modifier-border); }
+.ppp-transfer-actions .setting-item { padding: 0; border-top: 0; }
+.ppp-transfer-actions .setting-item-info { display: none; }
+.ppp-transfer-actions .setting-item-control { width: 100%; justify-content: flex-end; }
+.ppp-transfer-actions .setting-item:has(button):not(:has(button:not([hidden]))) { display: none; }
+.ppp-transfer-modal [hidden] { display: none; }
+.ppp-transfer-review:not(:empty) { padding: var(--size-4-3); border-radius: var(--radius-m); background: var(--background-secondary); margin-block: var(--size-4-3); }
+.ppp-transfer-review > :first-child { margin-top: 0; }
+.ppp-transfer-review > :last-child { margin-bottom: 0; }
+.ppp-transfer-disclosure > summary, .ppp-transfer-review summary { cursor: pointer; min-height: var(--ppp-touch-target-min); align-content: center; }
+.ppp-configuration-changes { list-style: none; padding-inline-start: 0; }
+.ppp-configuration-changes li + li { border-top: var(--border-width) solid var(--background-modifier-border); padding-top: var(--size-4-2); }
+.ppp-configuration-changes p { margin-block: var(--size-4-1) var(--size-4-2); white-space: pre-wrap; }
+.ppp-transfer-modal :is(input, select, textarea) { max-width: 100%; }
+.ppp-transfer-modal .suggestion-item { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.ppp-configuration-path { color: var(--text-muted); font-size: var(--font-ui-small); }
+
+@media (max-width: 30rem) {
+  .ppp-transfer-viewport .modal { width: 100%; }
+  .ppp-transfer-modal .ppp-transfer-actions .setting-item-control > button { width: 100%; }
+}
+
 /* i2-base-style: on a phone a setting row's name was squeezed to «Н…» and
    «З… по у…» beside its control. Under 30rem the name sits above the control
    in every plugin modal, as Obsidian lays out its own phone settings. */

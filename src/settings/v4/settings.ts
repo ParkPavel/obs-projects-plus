@@ -147,7 +147,7 @@ export function resolve(
   };
 }
 
-function resolveProject(
+export function resolveProject(
   unresolved: Partial<ProjectDefinition<Partial<ViewDefinition>>>
 ): ProjectDefinition<ViewDefinition> {
   const { name, id } = unresolved;

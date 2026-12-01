@@ -68,7 +68,7 @@ export class NativeQueryDataSource extends DataSource {
       from:
         from.kind === "folder"
           ? { kind: "folder", path: from.path, recursive: from.recursive }
-          : { kind: "tag", tag: from.tag, hierarchy: from.hierarchy },
+          : { kind: "tag", tag: from.tag, hierarchy: from.hierarchy, ...(from.folder ? { folder: from.folder } : {}) },
       ...(where ? { where } : {}),
       ...(typeof limit === "number" && limit > 0 ? { limit } : {}),
     };
@@ -105,7 +105,7 @@ function buildInnerSource(
     ...project,
     dataSource: {
       kind: "tag",
-      config: { tag: from.tag, hierarchy: from.hierarchy },
+      config: { tag: from.tag, hierarchy: from.hierarchy, ...(from.folder ? { folder: from.folder } : {}) },
     },
   };
   return new TagDataSource(fileSystem, innerProject, preferences);
