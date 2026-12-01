@@ -12,6 +12,7 @@ views. Choose the guide that matches your task — each one exists in both langu
 
 | Задача / Task | Русский | English |
 |---|---|---|
+| Переносить проекты и восстанавливать настройки / Transfer projects and restore settings | [Руководство 3.7.3](development-3.7.3-RU.md) | [3.7.3 guide](development-3.7.3.md) |
 | Возможности и миграция 3.7.2 / Release and migration | [Выпуск 3.7.2](release-3.7.2-RU.md) | [Release 3.7.2](release-3.7.2.md) |
 | Установить и начать / Install and start | [Обзор](../README-RU.md) | [Overview](../README.md) |
 | Обновить и проверить / Update and verify | [Обновление и откат](upgrade-RU.md) | [Updating and rolling back](upgrade.md) |
@@ -25,14 +26,14 @@ views. Choose the guide that matches your task — each one exists in both langu
 
 | Задача / Task | Русский | English |
 | --- | --- | --- |
-| Анонс планов / Announcement | [Следующие версии](next-versions-RU.md) | [Next versions](next-versions.md) |
-| Файловые проекты и шаблоны / File-backed projects and templates | [План 3.7.3](plan-3.7.3-RU.md) | [3.7.3 plan](plan-3.7.3.md) |
+| От выпуска 3.7.3 к планам 3.7.4 / From the 3.7.3 release to 3.7.4 | [Обзор цикла](next-versions-RU.md) | [Cycle overview](next-versions.md) |
 | Виджеты и уведомления / Widgets and notifications | [План 3.7.4](plan-3.7.4-RU.md) | [3.7.4 plan](plan-3.7.4.md) |
 
 ## Для разработчика / For developers
 
 | Задача / Task | Русский | English |
 |---|---|---|
+| Проектирование переноса проектов / Project transfer design | [Спецификация 3.7.3](plan-3.7.3-RU.md) | [3.7.3 specification](plan-3.7.3.md) |
 | Предложить изменение и соблюсти правила кода / Propose a change and follow the coding rules | [Как участвовать](../CONTRIBUTING-RU.md) | [Contributing](../CONTRIBUTING.md) |
 | История стабилизации 3.7.1 / Historical 3.7.1 specification | [Историческая матрица](development-3.7.1-RU.md) | [Historical baseline](development-3.7.1.md) |
 | Обновить сайт / Update the website | [Сборка сайта](site-maintenance-RU.md) | [Website maintenance](site-maintenance.md) |
