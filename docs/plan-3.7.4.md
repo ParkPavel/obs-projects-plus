@@ -2,7 +2,7 @@
 
 [Русский](plan-3.7.4-RU.md) · [Roadmap](../ROADMAP.md) · [3.7.3 foundation](plan-3.7.3.md)
 
-Status: **research direction after 3.7.3**, not shipped functionality or guaranteed support for every operating system. No dates are committed. No native application implementation is authorized by this documentation stage.
+Status: **research plan following the 3.7.3 release**. Platform support depends on the prototype results.
 
 ## Goal and scope
 
@@ -28,6 +28,10 @@ Track created/scheduled/updated/cancelled/rejected/unknown states. OS acceptance
 
 If remote push needs a service, separately decide consent, cost, device-address retention and data minimization. Real tokens stay out of shared notes/templates. Public wording remains “investigating delivery on selected devices” until a platform prototype supports stronger claims.
 
+## Receipt and product scanner
+
+Version 3.7.4 includes planning for a Dashboard Scanner block that turns receipt QR codes into purchase notes and product barcodes into ingredient and nutrition records. The in-Obsidian flow includes device camera trials, local decoding and a choice of data source. [Scanner specification and acceptance criteria](plan-3.7.4-scanner.md)
+
 ## Milestones
 
 | Stage | Observable exit condition |
@@ -40,4 +44,4 @@ If remote push needs a service, separately decide consent, cost, device-address 
 | N2: multiple devices | Device selection, offline/resync, duplicates, missed events and primary-device changes. |
 | W3: catalogue expansion | Every element has a support level and acceptance scenario, not a misleading empty widget. |
 
-Choose the actual 3.7.4 contents after W0/N1 and 3.7.3 results. Native integration requiring a separate product or unsupported API is an explicit decision, not a hidden release dependency.
+Decide on system widgets and reminders after W0/N1. Decide the scanner scope separately after S0–S3. A native companion requires its own decision.

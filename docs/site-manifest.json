@@ -28,6 +28,8 @@
     "docs/plan-3.7.3-RU.md",
     "docs/plan-3.7.3.md",
     "docs/plan-3.7.4-RU.md",
+    "docs/plan-3.7.4-scanner-RU.md",
+    "docs/plan-3.7.4-scanner.md",
     "docs/plan-3.7.4.md",
     "docs/project-management-ux-3.7.3-RU.md",
     "docs/project-management-ux-3.7.3.md",
@@ -65,11 +67,11 @@
     },
     {
       "name": "read/roadmap.html",
-      "sha256": "e8f474feda19c423dda2e700831fa33f2261cd7fd666135504dcbbb7b7ffcbf1"
+      "sha256": "a8d84c15371c7bf0a3a872e1b1e14834a81b22bde915bab23992a5052213aa7b"
     },
     {
       "name": "read/roadmap-ru.html",
-      "sha256": "7adee7a06e91f832f8425181e212a85039830650f70031b677577dcdd1f71ae1"
+      "sha256": "bb879e36957b6299ab14cf415de83fe06d4d10fcb9eae69d266348be64b370b7"
     },
     {
       "name": "read/contributing.html",
@@ -93,7 +95,7 @@
     },
     {
       "name": "read/readme.html",
-      "sha256": "38542d55efce8589ab7d3577f806675547da6d5ff5fb0da7d851f35e23b7a733"
+      "sha256": "52b23e8239f6e23791bf9a702abd2517eb3694ce4d13832345acc7ca5390c517"
     },
     {
       "name": "read/api-ru.html",
@@ -129,11 +131,11 @@
     },
     {
       "name": "read/next-versions-ru.html",
-      "sha256": "8dc836a1f5d954e3d625f1ec5efd1a6f540c82c22e36b3bb85c102358be8949e"
+      "sha256": "9a591590709c8a483746ef4756dae38d6eb25b41a8ee4092be48ca07ea0f6dbc"
     },
     {
       "name": "read/next-versions.html",
-      "sha256": "e1770249a6de63812864ead7d1a668d9a90d970689b8a10f381cd521b7a8512b"
+      "sha256": "834188a86defd2fadf0b461f8117025abfbf036c57a8f37efb1ab9b19c7aedb3"
     },
     {
       "name": "read/plan-3.7.3-ru.html",
@@ -145,11 +147,19 @@
     },
     {
       "name": "read/plan-3.7.4-ru.html",
-      "sha256": "722d67be388bc393421002d43721647977da0d968d8ae86e6ef8fcec7e2dfd6f"
+      "sha256": "190960e53484f20b51d5707364bfd69fdddbe5e46e66605f9852d0addf2f1201"
+    },
+    {
+      "name": "read/plan-3.7.4-scanner-ru.html",
+      "sha256": "5a86cce176b1c9c11ef6ca7292655b3681f08afd6ecdbbd1d81f9d742d2d9abf"
+    },
+    {
+      "name": "read/plan-3.7.4-scanner.html",
+      "sha256": "76efc0f88c8e4f5144b71a7425d5dffffb7ac3800541e016556759c28c8bc9ba"
     },
     {
       "name": "read/plan-3.7.4.html",
-      "sha256": "4fe239ec4d68047a3db17eaa8986d9f24ab12f5de9b1ca8619502135bc3d3576"
+      "sha256": "69c19cb4fc2731b3a200fbb0deadfbea74b090d9fdedfddd222e9e2db5f0e814"
     },
     {
       "name": "read/project-management-ux-3.7.3-ru.html",
@@ -281,7 +291,7 @@
     },
     {
       "name": "search-index.json",
-      "sha256": "95ba398adde1fe23bac2571121a047e38b47e67269a8f174e1415f687ae371ed"
+      "sha256": "2bd4185fabf29ab8bbf0c2cbe93e11a6af8d16b08ef003015ee6e11b7dd620ec"
     },
     {
       "name": ".nojekyll",

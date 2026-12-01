@@ -20,6 +20,8 @@ Explore compact project elements, system mobile widgets and event reminders on s
 
 [3.7.4 research plan](plan-3.7.4.md).
 
+The proposed [receipt and product scanner](plan-3.7.4-scanner.md) will use available receipt data to fill purchase notes and barcode lookups to fill ingredient and nutrition records.
+
 ## Contribute a scenario
 
 Useful input includes projects you want to share, required template dependencies and AI editing workflows. For widgets, specify the element, platform and action; for reminders, specify timing, target devices and offline expectations.

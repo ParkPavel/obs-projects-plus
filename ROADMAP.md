@@ -14,6 +14,8 @@ in a visible vault folder. See the [project transfer guide](docs/development-3.7
 The next priority is to evaluate which mobile widgets and event reminders are feasible on iOS and
 Android. See the [research plan](docs/plan-3.7.4.md). The tracks below cover longer-term work.
 
+The proposed [receipt and product scanner](docs/plan-3.7.4-scanner.md) works inside Obsidian and creates purchase notes and product records with ingredients and nutrition.
+
 ## Principles that do not change
 
 - **Your data stays in your notes.** Frontmatter and Markdown are the database. Nothing is moved into a
