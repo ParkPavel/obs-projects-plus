@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Projects Plus 3.7.4 architecture · Note tools, widgets and reminders"><meta name="color-scheme" content="light dark">
+<meta name="referrer" content="strict-origin-when-cross-origin"><title>Projects Plus 3.7.4 architecture · Note tools, widgets and reminders · Projects Plus</title>
+<meta property="og:type" content="website"><meta property="og:title" content="Projects Plus 3.7.4 architecture · Note tools, widgets and reminders"><meta property="og:description" content="Projects Plus 3.7.4 architecture · Note tools, widgets and reminders"><meta property="og:url" content="https://parkpavel.github.io/obs-projects-plus/read/architecture-3.7.4.html"><meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://parkpavel.github.io/obs-projects-plus/read/architecture-3.7.4.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/site.css">
+<script type="module" src="../assets/site.js"></script></head>
+<body data-prefix="../" data-language="en"><a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><a class="wordmark" href="../en.html" aria-label="Projects Plus"><span class="brand-icon" aria-hidden="true">P<span>+</span></span>Projects Plus</a>
+<nav aria-label="Main navigation"><a href="../en.html#ideas">Garden of ideas</a><a href="../read/user-guide-en.html">Documentation</a><a href="../en.html#screenshots">Screenshots</a><a class="nav-support" href="https://web.tribute.tg/d/Sh6">♡ Support</a><a class="language" href="../read/architecture-3.7.4-ru.html" hreflang="ru">Русский</a><a class="nav-github" href="https://github.com/ParkPavel/obs-projects-plus">GitHub ↗</a></nav></header>
+<main id="main" class="doc-layout"><aside class="doc-sidebar"><a href="../en.html">← Explore the plugin</a><strong>On this page</strong><nav aria-label="On this page"><a href="#entry-points-and-user-flow">Entry points and user flow</a><a href="#settings-ownership">Settings ownership</a><a href="#reminders-on-desktop-and-mobile">Reminders on desktop and mobile</a><a href="#widgets-on-desktop-and-mobile">Widgets on desktop and mobile</a><a href="#acceptance-order">Acceptance order</a></nav></aside><article class="doc-article"><p class="doc-version">Documentation follows the source code; an installed release may differ.</p><h1 id="projects-plus-374-architecture-note-tools-widgets-and-reminders">Projects Plus 3.7.4 architecture · Note tools, widgets and reminders</h1>
+<p><a href="../read/architecture-3.7.4-ru.html">Русский</a> · <a href="../read/plan-3.7.4.html">3.7.4 plan</a> · <a href="../read/plan-3.7.4-scanner.html">Scanner data sources</a></p>
+<p>Draft for implementation planning. The entry-point map comes from the 3.7.3 source. Camera support, system widgets and background delivery need real-device prototypes.</p>
+<h2 id="entry-points-and-user-flow">Entry points and user flow</h2>
+<p>The scanner is a shared note tool. <strong>Fill with scanner</strong> belongs in the upper-right of the Properties header, next to the overflow menu, and beside the existing edit or properties action in a specific record&#39;s menu. The same flow accepts a receipt or product, then camera, image or typed input. It previews the target, detected values, sources, missing fields and conflicts before writing.</p>
+<table>
+<thead>
+<tr>
+<th>Surface</th>
+<th>Existing route and planned action</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Open note and record card</td>
+<td>Both mount <code>NotePropertiesBlock</code> and render <code>NotePropertiesSession.svelte</code>. Add the header action there and keep it reachable in the fallback <code>EditNote.svelte</code>.</td>
+</tr>
+<tr>
+<td>Table and database call</td>
+<td>Add the action beside record properties in <code>tableRowOps.ts</code>. Carry the source project and existing write authority.</td>
+</tr>
+<tr>
+<td>Board and gallery</td>
+<td>Use the selected card&#39;s actions and shared properties. Preserve checkbox, drag and link gestures.</td>
+</tr>
+<tr>
+<td>Calendar, Timeline and Agenda</td>
+<td>Use the chosen event&#39;s actions and shared properties through <code>activateRecord</code>. Agenda list menus edit lists and retain that role.</td>
+</tr>
+<tr>
+<td>Dashboard and embedded views</td>
+<td>Reuse the embedded record&#39;s actions. Block settings and aggregate widgets operate at a different scope. The scanner adds no Dashboard widget type.</td>
+</tr>
+<tr>
+<td>Obsidian note and file explorer</td>
+<td>Add an entry to the public file/editor menus alongside note commands. This works when the Projects Plus properties block is hidden.</td>
+</tr>
+<tr>
+<td>New note and empty project</td>
+<td>Add scanning to the existing draft form. A project action opens a new-note flow with an explicit destination. The command palette mirrors the current-note and new-note routes.</td>
+</tr>
+</tbody></table>
+<p>All entry points use one scanner request with the vault, mode (<code>existing</code>, <code>draft</code> or <code>new</code>), optional project, explicit target and focus return point. Carry the existing read-only decision, including external records in <code>peekResolution.ts</code>, through to the write check. Changing tabs must never retarget a scan. The draft flow fills the form and leaves saving to the existing Create action. New notes use <code>DataApi.createNote</code> with a checked destination and template.</p>
+<p>For an existing note, fill compatible empty fields by default. Let users select replacements and keep computed, relationship and reserved fields protected. Read the affected properties again before applying a typed patch with the existing frontmatter writer. Show changed fields and retain the preview on conflicts. Receipt items can be added to the body as a separately previewed action with its own result. Test repeat scans, write failures and cancellation for accidental duplicates.</p>
+<p>Reuse the shared visible-viewport and safe-area behavior. Use one vertical scroll area in the dialog and return focus to the originating control on desktop. Bind camera and viewport to the originating window and release capture on close or backgrounding.</p>
+<h2 id="settings-ownership">Settings ownership</h2>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Settings</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Plugin</td>
+<td>Scanner availability, optional online catalogue, supported receipt source, default purchase and product destinations. Notification channels, test notification, permissions, device and privacy options.</td>
+</tr>
+<tr>
+<td>Project</td>
+<td>New-note destinations and templates, property mappings by record type, default reminder rules and calendar date source. Settings inherit plugin defaults. Preview how a mapping will fill a note.</td>
+</tr>
+<tr>
+<td>Current operation</td>
+<td>Scan type, destination, selected fields, conflict choices, source. Reminder time or offset, device choices and cancellation. A widget instance stores project, element, size and appearance.</td>
+</tr>
+<tr>
+<td>Device</td>
+<td>System permission, access credentials, delivery state, system widget installation and device identifiers. Keep this data outside project exports.</td>
+</tr>
+</tbody></table>
+<p>Validate portable mappings and destinations under the 3.7.3 ZIP binding workflow. A project import does not schedule reminders automatically. Existing notes and shared project configuration go through the current write paths.</p>
+<p>New-note destination precedence is explicit choice, project default, plugin default, then a picker. An existing note always uses the target from launch. Device network settings limit project preferences. Reminder settings inherit event, project and plugin values in that order. System permission and channel availability determine which deliveries can run.</p>
+<h2 id="reminders-on-desktop-and-mobile">Reminders on desktop and mobile</h2>
+<p>Set a reminder from an event editor or draft. Bind it to the selected date property and calendar context. A date-only value needs an explicit time and time zone. Use a stable event reference and rule ID, revision, time zone, trigger and device selections. Prototype identity across rename before choosing the persistence format. Rescheduling first reconciles the older revision. Deduplicate by rule, occurrence, trigger, channel and device. Keep missed reminders in an in-app centre. Platform acknowledgement of scheduling does not prove delivery.</p>
+<table>
+<thead>
+<tr>
+<th>Channel</th>
+<th>Feasibility check</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Within Obsidian</td>
+<td>Centre and event links on desktop and mobile. Reconcile after sleep, resume and synchronization.</td>
+</tr>
+<tr>
+<td>Desktop system banner with Obsidian running</td>
+<td>Test Web Notifications in the host on Windows and macOS, with Linux as a separate compatibility target. Electron&#39;s main-process API is distinct. <a href="https://www.electronjs.org/docs/latest/api/notification">Electron</a></td>
+</tr>
+<tr>
+<td>Obsidian closed</td>
+<td>Evaluate native scheduling or a companion on each platform. Verify Windows/macOS sleep and app exit, Apple local delivery and Android permission/exact alarms. <a href="https://developer.apple.com/documentation/usernotifications/scheduling-a-notification-locally-from-your-app">Apple</a> · <a href="https://developer.android.com/about/versions/14/changes/schedule-exact-alarms">Android</a></td>
+</tr>
+<tr>
+<td>Multiple devices</td>
+<td>Compare per-device scheduling from synchronized rules with a push transport. Test duplicate prevention, delayed cancellations and offline reconciliation.</td>
+</tr>
+</tbody></table>
+<p>Expose actual capability, permission and synchronization statuses for each device. Default lock-screen content is minimal.</p>
+<h2 id="widgets-on-desktop-and-mobile">Widgets on desktop and mobile</h2>
+<p>Prototype one compact panel inside Obsidian on desktop and mobile. The system widget matrix covers Windows Widgets Board, macOS and iOS WidgetKit, and Android app widgets. Use a bounded, versioned projection with stable IDs, timestamp, expiry and permitted actions. Deep links resolve the live record after opening Obsidian. Test data isolation, stale display and return to the project with the app closed. <a href="https://learn.microsoft.com/en-us/windows/apps/develop/widgets/widget-providers">Windows Widgets</a> · <a href="https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date/">WidgetKit</a> · <a href="https://developer.android.com/develop/ui/views/appwidgets/overview">Android Widgets</a></p>
+<p>Catalogue outcomes include a day view or next event for calendars, selected rows or fields for tables and properties, counts or previews for boards, checklists, galleries and canvases, and a current value for charts and totals. Layout-only elements belong to composed cards. The scanner can be a shortcut. Camera access starts inside Obsidian after user interaction.</p>
+<h2 id="acceptance-order">Acceptance order</h2>
+<ol>
+<li>Walk every scanner route. Cover collapsed or hidden properties, embedded and read-only records, target changes, conflicting edits, and creating a purchase without entering a command.</li>
+<li>Test camera/input and actual writes on Windows, physical iPhone and Android. Include permission denial, mobile keyboard, offline states, repeat scans and note-write failures.</li>
+<li>Verify one reminder path on Windows and mobile. Check macOS and other supported hosts separately for permission, sleep, foreground, background, exit, delayed sync and changed events.</li>
+<li>Verify one compact card on desktop and mobile and one system-widget candidate per supported OS. Record working behavior and limits for each host.</li>
+</ol>
+<p>Open decisions are receipt format and OCR quality, stable event identity and storage, closed-app scheduling by platform, and whether a native companion is viable.</p>
+<p class="doc-source"><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/docs/architecture-3.7.4.md">Page source ↗</a></p></article></main>
+<footer class="site-footer"><a class="wordmark" href="../en.html">Projects Plus</a><p>An open-source project by Park Pavel. Based on Obsidian Projects by Marcus Olsson.</p><div><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/LICENSE">Apache-2.0</a><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/NOTICE">Attribution</a><a href="https://web.tribute.tg/d/Sh6">♡ Support the project</a><a href="https://github.com/ParkPavel/obs-projects-plus/issues">Feedback</a></div></footer>
+<aside class="search-panel" aria-label="Search documentation"><label for="doc-search">Search documentation</label><div class="search-input-wrap"><input id="doc-search" type="search" placeholder="Search…" autocomplete="off" aria-controls="search-results"><kbd>/</kbd></div><ul id="search-results" hidden></ul><p id="search-status" role="status" aria-live="polite" data-empty="No matches. Try “calendar”, “formula” or “source”."></p></aside>
+</body></html>

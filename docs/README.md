@@ -27,7 +27,8 @@ views. Choose the guide that matches your task — each one exists in both langu
 | Задача / Task | Русский | English |
 | --- | --- | --- |
 | От выпуска 3.7.3 к планам 3.7.4 / From the 3.7.3 release to 3.7.4 | [Обзор цикла](next-versions-RU.md) | [Cycle overview](next-versions.md) |
-| Виджеты и уведомления / Widgets and notifications | [План 3.7.4](plan-3.7.4-RU.md) | [3.7.4 plan](plan-3.7.4.md) |
+| Виджеты и уведомления на ПК и телефоне / Desktop and mobile widgets and reminders | [План 3.7.4](plan-3.7.4-RU.md) | [3.7.4 plan](plan-3.7.4.md) |
+| Точки входа и настройки / Entry points and settings | [Архитектура 3.7.4](architecture-3.7.4-RU.md) | [3.7.4 architecture](architecture-3.7.4.md) |
 | Сканировать чеки и продукты / Scan receipts and products | [Спецификация сканера](plan-3.7.4-scanner-RU.md) | [Scanner specification](plan-3.7.4-scanner.md) |
 
 ## Для разработчика / For developers

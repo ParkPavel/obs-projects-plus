@@ -14,9 +14,9 @@ A mirror exposes current settings, and versioned backups support recovery of ear
 
 [3.7.3 architecture, stages and acceptance](plan-3.7.3.md).
 
-## 3.7.4: bring the project closer on mobile
+## 3.7.4 · Project tools on desktop and mobile
 
-Explore compact project elements, system mobile widgets and event reminders on selected devices. First establish feasible iOS/Android integration, background behaviour, permissions and data refresh. In-Obsidian widgets and OS home-screen widgets are different tasks; a JavaScript timer cannot guarantee notification delivery after app closure.
+Explore compact project views, system widgets and event reminders on selected computers and phones. Test background behaviour, permissions, data refresh and integration on Windows, macOS, iOS and Android. Verify notifications inside Obsidian, system banners with Obsidian running, and delivery after it closes.
 
 [3.7.4 research plan](plan-3.7.4.md).
 

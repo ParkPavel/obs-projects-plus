@@ -1,12 +1,12 @@
 # Receipt and product scanning in Projects Plus 3.7.4
 
-[Русский](plan-3.7.4-scanner-RU.md) · [3.7.4 plan](plan-3.7.4.md)
+[Русский](plan-3.7.4-scanner-RU.md) · [3.7.4 plan](plan-3.7.4.md) · [Architecture and entry points](architecture-3.7.4.md)
 
-Draft specification, December 2, 2026. The scanner is a proposed Dashboard action block in Obsidian. Launching it from a home-screen widget is part of the separate native widget investigation.
+Draft specification. The scanner is a shared Projects Plus note tool. A home-screen shortcut is part of the native widget investigation.
 
 ## User flow
 
-The project owner chooses default destinations for purchases and products when adding the Scanner block. **Receipt** and **Product** open the same scan screen. If the camera is unavailable, users can pick an image or type the code. The destination is visible before saving. An Obsidian command can open the same flow.
+**Fill with scanner** opens the tool from Properties, record menus and the new-note form. New notes use a default destination or prompt for one on launch. **Receipt** and **Product** both support camera, image and typed input. The target note or folder is visible before saving.
 
 | Action | Prefilled fields | Before saving |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ The preview shows sources and missing fields. Saving takes one action once the p
 
 - **Purchase.** One note per receipt. Expose date, merchant, total, currency, transaction type and completion status as properties. Write a readable table with item name, quantity, unit, price and line total. Keep RUB amounts internally in kopecks and quantities separate. Store fiscal identifiers as strings. Preserve receipt wall time without automatically assigning the current phone's time zone. Use `fn` + `i` + `fp` as the fiscal duplicate key. Reflect refunds, discounts and rounding in the transaction. Show reconciliation differences before saving. Item-level reporting can be added later without creating one note for each line.
 - **Product.** One note per product code with filterable and calculable properties. Keep name, brand, ingredients, source and retrieval date. Normalize nutrition to 100 g or 100 mL and retain the source basis. A serving calculation requires compatible units. Converting mL to g requires known density. Treat missing values as empty and preserve verified zeroes. Keep user edits when refreshing from a provider.
-- **Plugin.** Check the existing Dashboard widget registry and reuse the note creation dialog and path. Separate image capture, decoding, source lookups and vault writes. Validate the block's configuration and ZIP destination binding. Actual notes enter ZIP only according to the selected package scope.
+- **Plugin.** Reuse note properties and note creation. Separate image capture, decoding, source lookups and vault writes. Validate project destination and mapping bindings in ZIP. Notes enter the ZIP according to the selected package scope.
 - **Storage.** Keep destination settings and notes within Projects Plus. Process camera frames in memory. Saving a photo is a separate action. Catalogue requests send the product code and service headers. A full receipt lookup sends fiscal identifiers only when explicitly requested through an enabled provider. Keep provider credentials outside project settings and ZIP exports. Keep frames, codes and transaction contents out of diagnostic logs.
 
 ## Mobile prototype and acceptance
@@ -37,4 +37,4 @@ The preview shows sources and missing fields. Saving takes one action once the p
 | S2 · Product and serving | Test known, unknown and incomplete products, offline use, rescanning and serving calculations in grams and millilitres. Include local brands. Measure product match rate separately from nutrition completeness. |
 | S3 · Full receipt | Compare imported items, quantities and totals with redacted originals. Compare electronic import with on-device OCR. Verify the automated provider's terms and coverage across retailers before shipping that integration. Keep an explicit **Items missing** state until the items are available. |
 
-Target an in-Obsidian scanner block, a product note and a purchase note with a visible completeness status. Decide on automatic item retrieval by QR and OS-widget launch after S0–S3. The scanner proceeds alongside the mobile widget catalogue and notification research.
+Target an in-Obsidian tool for filling and creating notes, a product note and a purchase note with a visible completeness status. Decide on automatic item retrieval by QR and OS-widget launch after the prototypes.

@@ -17,6 +17,8 @@
     "docs/README.md",
     "docs/api-RU.md",
     "docs/api.md",
+    "docs/architecture-3.7.4-RU.md",
+    "docs/architecture-3.7.4.md",
     "docs/architecture-EN.md",
     "docs/architecture.md",
     "docs/development-3.7.1-RU.md",
@@ -67,11 +69,11 @@
     },
     {
       "name": "read/roadmap.html",
-      "sha256": "a8d84c15371c7bf0a3a872e1b1e14834a81b22bde915bab23992a5052213aa7b"
+      "sha256": "99ac400e12f36e7f9373b6f12b6a12702fcfa8d73278800c31a3af48adbed931"
     },
     {
       "name": "read/roadmap-ru.html",
-      "sha256": "bb879e36957b6299ab14cf415de83fe06d4d10fcb9eae69d266348be64b370b7"
+      "sha256": "9d2cc867d5755bca89132bcb29d5b92db752bbeacf22ae52a54308731b18987a"
     },
     {
       "name": "read/contributing.html",
@@ -95,7 +97,7 @@
     },
     {
       "name": "read/readme.html",
-      "sha256": "52b23e8239f6e23791bf9a702abd2517eb3694ce4d13832345acc7ca5390c517"
+      "sha256": "87ecc44445b92d23a28ceea267ff5eec18848648aa9d2b1645c1629f355e3ad3"
     },
     {
       "name": "read/api-ru.html",
@@ -104,6 +106,14 @@
     {
       "name": "read/api.html",
       "sha256": "7332d6177f6481f0dbf01bf5053db41227f0e5fd538e2d9912d47e9263eb6979"
+    },
+    {
+      "name": "read/architecture-3.7.4-ru.html",
+      "sha256": "455915d8c68c0ec741248d52148e9d77d2858790e6c980c000bbe1dd5f74bc59"
+    },
+    {
+      "name": "read/architecture-3.7.4.html",
+      "sha256": "2994a512e82391816bf1981603cc83697e7600d6eb9a9a10fec444ace8dcda1f"
     },
     {
       "name": "read/architecture-en.html",
@@ -131,11 +141,11 @@
     },
     {
       "name": "read/next-versions-ru.html",
-      "sha256": "9a591590709c8a483746ef4756dae38d6eb25b41a8ee4092be48ca07ea0f6dbc"
+      "sha256": "e862e575c53cfd356e5af75bbf0b25ae0003d1fac53a60249a38b8ab43cf1868"
     },
     {
       "name": "read/next-versions.html",
-      "sha256": "834188a86defd2fadf0b461f8117025abfbf036c57a8f37efb1ab9b19c7aedb3"
+      "sha256": "ed2b1bc42156c8623ed8d2070e878005a6525670807b329f15fe28e2307ef277"
     },
     {
       "name": "read/plan-3.7.3-ru.html",
@@ -147,19 +157,19 @@
     },
     {
       "name": "read/plan-3.7.4-ru.html",
-      "sha256": "190960e53484f20b51d5707364bfd69fdddbe5e46e66605f9852d0addf2f1201"
+      "sha256": "714d1f514dca8406238dd36b176ae758b11b14a97c358e22c5e5575c578ebd7a"
     },
     {
       "name": "read/plan-3.7.4-scanner-ru.html",
-      "sha256": "5a86cce176b1c9c11ef6ca7292655b3681f08afd6ecdbbd1d81f9d742d2d9abf"
+      "sha256": "bddff35c93f7a25b79ea791c839e5c1aecb88cc54c5a6b3f4f02c30e32a0c76b"
     },
     {
       "name": "read/plan-3.7.4-scanner.html",
-      "sha256": "76efc0f88c8e4f5144b71a7425d5dffffb7ac3800541e016556759c28c8bc9ba"
+      "sha256": "9b4db056bd85ff33d2c165e12563cd392d98cd3124d2857e4243f04ab91bf513"
     },
     {
       "name": "read/plan-3.7.4.html",
-      "sha256": "69c19cb4fc2731b3a200fbb0deadfbea74b090d9fdedfddd222e9e2db5f0e814"
+      "sha256": "cffbaf2d441e6b45f3d0cc67dddd6f5e17c22e37a707d4664cb0f3c25e37e296"
     },
     {
       "name": "read/project-management-ux-3.7.3-ru.html",
@@ -291,7 +301,7 @@
     },
     {
       "name": "search-index.json",
-      "sha256": "2bd4185fabf29ab8bbf0c2cbe93e11a6af8d16b08ef003015ee6e11b7dd620ec"
+      "sha256": "f1dd95f243b37451ddd92bfe04b0890dc3e95b7b751eda2904bbbdbf32f21399"
     },
     {
       "name": ".nojekyll",

@@ -11,8 +11,8 @@ in a visible vault folder. See the [project transfer guide](docs/development-3.7
 
 ## Next version · 3.7.4
 
-The next priority is to evaluate which mobile widgets and event reminders are feasible on iOS and
-Android. See the [research plan](docs/plan-3.7.4.md). The tracks below cover longer-term work.
+The next priority is to evaluate desktop and mobile widgets and event reminders. See the
+[research plan](docs/plan-3.7.4.md). The tracks below cover longer-term work.
 
 The proposed [receipt and product scanner](docs/plan-3.7.4-scanner.md) works inside Obsidian and creates purchase notes and product records with ingredients and nutrition.
 
