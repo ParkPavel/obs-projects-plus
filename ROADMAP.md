@@ -2,26 +2,17 @@
 
 [Русский](ROADMAP-RU.md) · [README](README.md) · [Changelog](CHANGELOG.md)
 
-This is the plan of record for Projects Plus after 3.7.2. It changes when priorities change; what has
-shipped is in the [changelog](CHANGELOG.md). Items are listed in priority order within each track; no
-dates are promised.
+The [changelog](CHANGELOG.md) lists what has shipped. Each roadmap track lists its priorities in order.
 
-## Current priority — build on 3.7.2
+## Latest release · 3.7.3
 
-The 3.7.2 stabilization workflows passed the release's automated checks and maintainer acceptance,
-including the final Agenda keyboard scenario on iPhone. See the [release guide](docs/release-3.7.2.md)
-for its scope and migration requirements. The [3.7.1 completion baseline](docs/development-3.7.1.md)
-is a historical specification. The tracks below describe future work, not additional features
-promised by 3.7.2.
+Version 3.7.3 adds ZIP project transfer, project templates, and settings synchronization and backups
+in a visible vault folder. See the [project transfer guide](docs/development-3.7.3.md).
 
-## Next versions
+## Next version · 3.7.4
 
-| Version | Priority | Status |
-| --- | --- | --- |
-| 3.7.3 | Keep data.json; visible-folder synchronization, backups, ZIP settings/notes and validated AI edits | [Draft specification](docs/plan-3.7.3.md) |
-| 3.7.4 | Mobile widget catalogue and reminders, starting with platform feasibility | [Research plan](docs/plan-3.7.4.md) |
-
-[Cycle announcement](docs/next-versions.md). Documents and a pushed GitHub branch come before implementation. Existing tracks below remain a general backlog, not extra 3.7.3 scope.
+The next priority is to evaluate which mobile widgets and event reminders are feasible on iOS and
+Android. See the [research plan](docs/plan-3.7.4.md). The tracks below cover longer-term work.
 
 ## Principles that do not change
 
