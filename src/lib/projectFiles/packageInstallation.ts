@@ -317,6 +317,7 @@ export async function rollbackProjectInstallation(storage: InstallationStorage, 
   const candidate = { ...capture(current), preferences: { ...capture(current.preferences), projectFiles: pref } };
   if (await primary.commit(current, candidate) !== "confirmed") fail("rollback publication unconfirmed");
   journal.state = "rolled-back";
-  check(); await checkedProjectWrite(storage, pending.journal, raw, print(journal));
+  // Clearing the pending operation is the durable rollback result. The final journal label is diagnostic.
+  try { check(); await checkedProjectWrite(storage, pending.journal, raw, print(journal)); } catch { /* Retain the journal for diagnosis. */ }
   return { recovered, retained, moves };
 }

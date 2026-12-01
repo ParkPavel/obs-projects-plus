@@ -254,7 +254,7 @@ test("native inspection pauses acquisition before Markdown creation and waits fo
   expect(get(settings).preferences.projectFiles?.pendingImport).toBeUndefined();
 });
 
-test("interrupted native preparation remains fenced and cleanup preserves its bytes before clearing the flag", async () => {
+test.each([false, true])("interrupted preparation preserves bytes even if its final journal update fails (%s)", async journalUnavailable => {
   service.dispose();
   Object.defineProperty(host.app, "metadataCache", { configurable: true, value: { on: () => ({}), offref: () => {} } });
   const createText = host.app.vault.create.bind(host.app.vault);
@@ -266,6 +266,7 @@ test("interrupted native preparation remains fenced and cleanup preserves its by
   expect(pending.phase).toBe("note-inspection"); expect(files.has(pending.paths[0]!)).toBe(true);
   await expect(service.recover("rollback", "another-operation")).rejects.toThrow("intent changed");
   expect(files.has(pending.paths[0]!)).toBe(true);
+  if (journalUnavailable) host.app.vault.process = async () => { throw Error("journal unavailable"); };
   expect(await service.recover("rollback", pending.id)).toEqual({ preparationReset: true });
   expect(files.get(pending.paths[0]!.slice(0, -3) + ".bin")!.bytes).toEqual(new Uint8Array([1, 2, 3]));
   expect(get(settings).preferences.projectFiles?.pendingImport).toBeUndefined(); expect(get(settings).projects).toHaveLength(1);

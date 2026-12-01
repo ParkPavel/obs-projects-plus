@@ -109,6 +109,20 @@ test("rollback retains a file edited while the recovery folder is prepared", asy
   expect(decoder.decode(f.data.get("Imported/Note.md"))).toBe("Later user edit");
 });
 
+test("rollback reports confirmed recovery when the final journal update fails", async () => {
+  const f = await fixture(), create = f.storage.createBinary;
+  f.storage.createBinary = async (path, bytes) => {
+    if (path.endsWith("config.json")) throw Error("interrupted");
+    await create(path, bytes);
+  };
+  await expect(f.run()).rejects.toThrow("interrupted");
+  f.storage.replace = async () => { throw Error("journal unavailable"); };
+  const result = await rollbackProjectInstallation(f.storage, f.primary, "AppConfig");
+  expect(result.recovered).toHaveLength(1);
+  expect(decoder.decode(f.data.get(result.recovered[0]!))).toBe("Note");
+  expect(f.current().preferences.projectFiles?.pendingImport).toBeUndefined();
+});
+
 test("foreign destinations and changed payloads refuse before journal or primary mutation", async () => {
   const f = await fixture(); f.data.set("Imported/Note.md", f.content.get("Imported/Note.md")!);
   await expect(f.run()).rejects.toThrow("destination occupied"); expect(f.primary.commit).not.toHaveBeenCalled(); expect(f.storage.create).not.toHaveBeenCalled();

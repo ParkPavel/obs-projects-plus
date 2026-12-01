@@ -55,7 +55,8 @@ async function finish(app: App, storage: InstallationStorage, primary: Installat
   const candidate = { ...capture(current), preferences: { ...capture(current.preferences), projectFiles: preferences } };
   if (await primary.commit(current, candidate) !== "confirmed") throw projectFileError("note inspection cleanup unconfirmed");
   const value = JSON.parse(raw) as { plan: InspectionPlan; state: string }; value.state = "cleaned";
-  check(); await checkedProjectWrite(storage, pending.journal, raw, JSON.stringify(value));
+  // The quarantine was cleared after verifying the file moves and index cleanup.
+  try { check(); await checkedProjectWrite(storage, pending.journal, raw, JSON.stringify(value)); } catch { /* Retain the journal for diagnosis. */ }
 }
 
 /** Native parsing is isolated before the first Markdown file, then all temporary notes become opaque bytes. */
