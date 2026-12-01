@@ -9,10 +9,10 @@ beforeAll(() => Object.defineProperty(window, "TextEncoder", { value: TextEncode
 afterAll(() => Object.defineProperty(window, "TextEncoder", { value: previousEncoder, configurable: true }));
 const project = (extra: Record<string, unknown> = {}): ProjectDefinition => ({ ...DEFAULT_PROJECT, id: "p", name: "P", dataSource: { kind: "folder", config: { path: "Work", recursive: true } }, ...extra }) as ProjectDefinition;
 const manifest = (projects: ProjectDefinition[], paths: string[]): PackageManifest => ({
-  format: "obs-projects-plus/package", schemaVersion: 1, settingsVersion: 4, rootProjectId: projects[0]!.id, createdAt: "2026-11-15T00:00:00.000Z",
+  format: "obs-projects-plus/package", schemaVersion: 2, settingsVersion: 4, rootProjectId: projects[0]!.id, createdAt: "2026-11-15T00:00:00.000Z",
   projects: projects.map((p, i) => ({ id: p.id, name: p.name, path: `Projects/${String(i + 1).repeat(64)}/Project.md`, baseRevision: "a".repeat(64), archived: i > 0 })),
   files: [...projects.map((_, i) => ({ path: `Projects/${String(i + 1).repeat(64)}/Project.md`, role: "project" as const, bytes: 1, sha256: "b".repeat(64) })),
-    ...paths.map(sourcePath => ({ path: "Files/" + sourcePath, sourcePath, role: /\.md$/i.test(sourcePath) ? "note" as const : "attachment" as const, bytes: 3, sha256: "c".repeat(64) }))],
+    ...paths.map(sourcePath => ({ path: "Files/" + sourcePath, sourcePath, projectId: projects[0]!.id, role: /\.md$/i.test(sourcePath) ? "note" as const : "attachment" as const, bytes: 3, sha256: "c".repeat(64) }))],
   dependencies: [], selection: "configuration-and-explicit-files", dependencyCoverage: "known-runtime-references",
 });
 const preview = (p = project(), paths = ["Work/a.md", "Templates/t.md", "Assets/cover.png"], existing: VaultPathEntry[] = []) =>
@@ -82,6 +82,28 @@ test("tag/native-tag/query definitions remain unchanged and require explicit sco
     expect(r.issues.map(issue => issue.code)).toEqual(["scope-choice-required", "creation-folder-choice-required"]);
     expect(r.scopes[0]!.existingCandidates).toBeNull();
   }
+});
+
+test("scoped tag import moves an out-of-scope creation folder into the tag folder", () => {
+  const p = project({ newNotesFolder: "Separate", dataSource: { kind: "tag", config: { tag: "#work", hierarchy: false, folder: "Work" } } });
+  const pack = manifest([p], ["Work/a.md", "Separate/extra.md"]);
+  const plan = previewPackageConfigPaths([p], pack, "Imported", [], "AppConfig", [], [], [], true);
+  expect(plan.projects[0]!.project.newNotesFolder).toBe("Imported/Work");
+  expect(plan.changes).toContainEqual(expect.objectContaining({ location: ["newNotesFolder"], source: "Separate", destination: "Imported/Work" }));
+  const wrongFolder = { projectId: "p", location: ["newNotesFolder"], root: "Imported", source: "Separate", kind: "folder" as const, target: "Imported/Separate", origin: "planned" as const };
+  expect(previewPackageConfigPaths([p], pack, "Imported", [], "AppConfig", [], [wrongFolder], [], true).issues)
+    .toContainEqual(expect.objectContaining({ code: "invalid-binding", location: ["newNotesFolder"] }));
+});
+
+test("a missing template can be omitted explicitly from a settings-only import", () => {
+  const p = project({ templates: ["Templates/t.md"] });
+  const pack = manifest([p], []);
+  const omission = { projectId: "p", location: ["templates", 0], root: "Imported", source: "Templates/t.md", kind: "file" as const, target: "", origin: "omit-template" as const };
+  const plan = previewPackageConfigPaths([p], pack, "Imported", [], "AppConfig", [], [omission], ["Work"], true);
+  expect(plan.projects[0]!.project.templates).toEqual([]);
+  expect(plan.issues.map(issue => issue.code)).toEqual(["scope-choice-required"]);
+  expect(plan.changes).toContainEqual(expect.objectContaining({ location: ["templates", 0], source: "Templates/t.md", destination: "" }));
+  expect(p.templates).toEqual(["Templates/t.md"]);
 });
 
 test("candidate counts are explicitly an upper bound before exclusions/filters and respect recursive scope", () => {

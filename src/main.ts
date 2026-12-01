@@ -14,7 +14,7 @@ import "dayjs/locale/zh-cn";
 import "./ui/tokens/tokens.css";
 
 import { either } from "fp-ts";
-import { Plugin, TFile, TFolder, WorkspaceLeaf, addIcon, Notice } from "obsidian";
+import { Plugin, TFile, TFolder, WorkspaceLeaf, addIcon, Notice, type App } from "obsidian";
 import { createDataRecord, createProject } from "src/lib/dataApi";
 import { api } from "src/lib/stores/api";
 import { i18n, syncLocale } from "src/lib/stores/i18n";
@@ -159,6 +159,7 @@ export default class ProjectsPlusPlugin extends Plugin {
   /** #185: version found on disk when it differed from the current one. */
   private migratedFromVersion: number | null = null;
   private formulaSettingsMigrated = false;
+  private transferNormalizationBase: string | null = null;
   /**
    * #199: the canonical form of what `data.json` last held, as far as this
    * plugin knows. It is what separates "our write did not land" from "someone
@@ -493,9 +494,20 @@ export default class ProjectsPlusPlugin extends Plugin {
       onStatus: (status) => saveStatus.set(status),
     });
     this.settingsWriter = writer;
-    this.projectFiles = new ProjectFilesController(this, () => writer.flush(), () => this.confirmedOnDisk, {
+    const flushProjectSettings = async (explicit = false) => {
+      await writer.flush();
+      const loaded = this.loadedSettings;
+      if (!explicit || this.settingsWriter !== writer || !loaded || get(settings) !== loaded || writer.hasPending() ||
+          this.transferNormalizationBase === null || this.transferNormalizationBase !== this.confirmedOnDisk) return;
+      // An explicit transfer needs a confirmed revision. The existing writer
+      // verifies the original bytes again before persisting the load defaults.
+      this.transferNormalizationBase = null;
+      writer.pushNow(loaded);
+      await writer.flush();
+    };
+    this.projectFiles = new ProjectFilesController(this, flushProjectSettings, () => this.confirmedOnDisk, {
       read: async () => {
-        await writer.flush();
+        await flushProjectSettings(true);
         const value = get(settings), path = settingsFilePath(this.manifest.dir);
         if (!path || this.settingsWriter !== writer) throw new Error("Project settings unavailable");
         const raw: unknown = JSON.parse(await this.app.vault.adapter.read(path));
@@ -509,6 +521,10 @@ export default class ProjectsPlusPlugin extends Plugin {
         const preferences = get(settings).preferences.projectFiles;
         return this.settingsWriter === writer && !!preferences && expected.journal.startsWith(preferences.root + "/Incoming/") && samePendingImport(preferences.pendingImport, expected);
       },
+    }, id => {
+      this.activateView(id);
+      const host = this.app as App & { setting?: { activeTab?: { id?: string }; close?: () => void } };
+      if (host.setting?.activeTab?.id === this.manifest.id) host.setting.close?.();
     });
     setSaveRetryHandler(() => writer.retry());
 
@@ -839,6 +855,8 @@ export default class ProjectsPlusPlugin extends Plugin {
     // load, which does not rewrite the file for filling in a default.
     this.confirmedOnDisk = adoption.base;
     this.confirmedRawOnDisk = null;
+    this.transferNormalizationBase = !adoption.carried && !adoption.formulasMigrated && canonical(adoption.settings) !== adoption.base
+      ? adoption.base : null;
     settings.set(adoption.settings);
     if (adoption.carried || adoption.formulasMigrated) {
       // The one merged field (user's decision, 2026-09-07): a project's
@@ -1322,6 +1340,9 @@ export default class ProjectsPlusPlugin extends Plugin {
     this.confirmedRawOnDisk = null;
     const migration = await this.prepareCurrentFormulas(result.right, raw);
     this.formulaSettingsMigrated = migration !== result.right;
+    if (raw !== null && this.migratedFromVersion === null && !this.formulaSettingsMigrated && canonical(migration) !== this.confirmedOnDisk) {
+      this.transferNormalizationBase = this.confirmedOnDisk;
+    }
     this.publishSettings(migration);
   }
 

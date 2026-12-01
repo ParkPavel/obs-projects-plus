@@ -5,6 +5,7 @@ import { PACKAGE_LIMITS } from "./packagePolicy";
 import type { InstallationStorage } from "./packageInstallation";
 import { packageNameKey } from "./packageManifest";
 import { snapshotVaultPathIndex } from "./packagePathPolicy";
+import { binaryDigest } from "./package";
 
 /** Recheck live siblings adjacent to each write, without rescanning an entire vault per file. */
 function placement(vault: Vault, path: string, kind: "file" | "folder", existing: boolean, required = false): void {
@@ -53,10 +54,20 @@ export function installationVaultStorage(vault: Vault, check: () => void): Insta
       if (new TextEncoder().encode(text).length > PACKAGE_LIMITS.totalBytes) throw projectFileError("installation journal too large");
       return text;
     },
-    async recover(path, destination) {
+    async recover(path, destination, expected) {
       check(); const file = vault.getAbstractFileByPath(path);
+      if (expected) {
+        if (!(file instanceof TFile) || file.stat.size !== expected.bytes) return false;
+        const before = { ...file.stat };
+        const bytes = new Uint8Array(await vault.readBinary(file));
+        check();
+        if (bytes.length !== expected.bytes || await binaryDigest(bytes) !== expected.sha256) return false;
+        check();
+        if (vault.getAbstractFileByPath(path) !== file || file.stat.mtime !== before.mtime || file.stat.size !== before.size) return false;
+      }
       if (!(file instanceof TFile) || vault.getAbstractFileByPath(destination)) throw projectFileError("recovery path conflict");
       await vault.rename(file, destination); check();
+      return true;
     },
   };
 }

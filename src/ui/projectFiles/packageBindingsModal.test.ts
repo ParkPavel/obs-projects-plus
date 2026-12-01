@@ -73,6 +73,14 @@ test("native picker is kind-filtered and explicit intent is submitted only on re
   expect(submit).toHaveBeenCalledWith([expect.objectContaining({ projectId: "p", location: ["templates", 0], root: "Imported", source: "Missing/0.md", target: "Local/t.md", kind: "file", origin: "existing" })]);
 });
 
+test("omitting a missing template submits an explicit choice for that row", () => {
+  buttons("binding-omit-template")[0]!.click();
+  expect(submit).not.toHaveBeenCalled();
+  expect(buttons("binding-omit-template")[0]!.disabled).toBe(true);
+  buttons("binding-recheck")[0]!.click();
+  expect(submit).toHaveBeenCalledWith([{ projectId: "p", location: ["templates", 0], root: "Imported", source: "Missing/0.md", kind: "file", target: "", origin: "omit-template" }]);
+});
+
 test("reset restores package default rather than displaying an earlier explicit target", () => {
   modal.close(); const p = preview(), choice = { projectId: "p", location: ["templates", 0], root: "Imported", source: "Missing/0.md", target: "Local/t.md", kind: "file" as const, origin: "existing" as const };
   const changed = { ...p, configuration: { ...p.configuration, choices: [choice], bindings: [{ ...p.configuration.bindings[0]!, mode: "explicit" as const, target: choice.target, origin: choice.origin, defaultMode: "selected" as const, defaultTarget: "Imported/a.md" }] } };

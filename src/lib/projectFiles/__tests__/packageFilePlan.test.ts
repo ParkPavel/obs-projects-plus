@@ -2,11 +2,11 @@ import type { PackageManifest } from "../package";
 import { planPackageFiles, type VaultPathEntry } from "../packageFilePlan";
 
 const manifest = (sources = ["Work/Note.md", "Assets/photo.png"]): PackageManifest => ({
-  format: "obs-projects-plus/package", schemaVersion: 1, settingsVersion: 4, rootProjectId: "p", createdAt: "2026-11-15T00:00:00.000Z",
+  format: "obs-projects-plus/package", schemaVersion: 2, settingsVersion: 4, rootProjectId: "p", createdAt: "2026-11-15T00:00:00.000Z",
   projects: [{ id: "p", name: "P", path: `Projects/${"a".repeat(64)}/Project.md`, baseRevision: "b".repeat(64), archived: false }], dependencies: [],
   selection: "configuration-and-explicit-files", dependencyCoverage: "known-runtime-references",
   files: [{ path: `Projects/${"a".repeat(64)}/Project.md`, role: "project", bytes: 1, sha256: "c".repeat(64) },
-    ...sources.map(sourcePath => ({ path: "Files/" + sourcePath, sourcePath, role: /\.md$/i.test(sourcePath) ? "note" as const : "attachment" as const, bytes: 3, sha256: "d".repeat(64) }))],
+    ...sources.map(sourcePath => ({ path: "Files/" + sourcePath, sourcePath, projectId: "p", role: /\.md$/i.test(sourcePath) ? "note" as const : "attachment" as const, bytes: 3, sha256: "d".repeat(64) }))],
 });
 const plan = (existing: VaultPathEntry[] = [], sources?: string[], root = "Import/Client", copies: string[] = []) =>
   planPackageFiles(manifest(sources), root, existing, "AppConfig", copies);

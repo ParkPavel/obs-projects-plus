@@ -11,7 +11,7 @@ export interface ConfigPathChoice {
   readonly source: string;
   readonly kind: "file" | "folder";
   readonly target: string;
-  readonly origin: "existing" | "planned";
+  readonly origin: "existing" | "planned" | "unchanged" | "omit-template";
 }
 export interface ConfigBindingTarget { readonly path: string; readonly kind: "file" | "folder"; readonly origin: "existing" | "planned" }
 type TargetNode = { kind: VaultPathEntry["kind"] | null; existing: boolean };
@@ -27,15 +27,21 @@ export function captureConfigPathChoices(input: readonly ConfigPathChoice[]): re
     const { projectId, location: rawLocation, root, source, kind, target, origin } = value;
     if (typeof projectId !== "string" || !projectId || projectId.length > 512 ||
         !Array.isArray(rawLocation) || !rawLocation.length || rawLocation.length > 16 || rawLocation.some((part: unknown) => typeof part === "string" ? !part || part.length > 512 : typeof part !== "number" || !Number.isSafeInteger(part) || part < 0) ||
-        typeof root !== "string" || !root || root.length > 240 || typeof source !== "string" || source.length > 240 ||
-        typeof target !== "string" || !target || target.length > 240 || (kind !== "file" && kind !== "folder") || (origin !== "existing" && origin !== "planned")) throw projectFileError("invalid path choice");
+        typeof root !== "string" || !root || root.length > 240 || typeof source !== "string" || source.length > (rawLocation[0] === "packageFiles" ? 1024 : 240) ||
+        typeof target !== "string" || target.length > 240 || (kind !== "file" && kind !== "folder") ||
+        (origin !== "existing" && origin !== "planned" && origin !== "unchanged" && origin !== "omit-template")) throw projectFileError("invalid path choice");
+    const validTarget = origin === "unchanged" ? kind === "file" && rawLocation[0] === "packageFiles" && !target :
+      origin === "omit-template" ? kind === "file" && rawLocation.length === 2 && rawLocation[0] === "templates" && typeof rawLocation[1] === "number" && !target : !!target;
+    if (!validTarget) {
+      throw projectFileError("invalid path choice");
+    }
     const key = configPathChoiceKey(projectId, rawLocation);
     if (keys.has(key)) throw projectFileError("duplicate path choice"); keys.add(key);
     const location = rawLocation.map((part: unknown): string | number => {
       if (typeof part === "string" || typeof part === "number") return part;
       throw projectFileError("invalid path choice");
     });
-    const copy = Object.freeze({ projectId, location: Object.freeze(location), root, source, kind, target, origin });
+    const copy: ConfigPathChoice = Object.freeze({ projectId, location: Object.freeze(location), root, source, kind, target, origin });
     bytes += new TextEncoder().encode(JSON.stringify(copy)).length;
     if (bytes > MAX_PROJECT_DOCUMENT_BYTES) throw projectFileError("path choices too large");
     return copy;
@@ -86,12 +92,15 @@ export function createConfigPathBindings(files: PackageFilePlan, existing: reado
   const used = new Set<string>();
   return {
     targets: Object.freeze(targets),
-    resolve(projectId: string, location: readonly (string | number)[], source: string, kind: VaultPathEntry["kind"]): { status: "absent" } | { status: "invalid" } | { status: "chosen"; target: ConfigBindingTarget } {
+    resolve(projectId: string, location: readonly (string | number)[], source: string, kind: VaultPathEntry["kind"]): { status: "absent" | "invalid" | "unchanged" | "omitted" } | { status: "chosen"; target: ConfigBindingTarget } {
       const key = configPathChoiceKey(projectId, location), choice = selected.get(key);
       if (!choice) return { status: "absent" };
       used.add(key);
+      if (choice.root !== files.root || choice.source !== source || choice.kind !== kind) return { status: "invalid" };
+      if (choice.origin === "unchanged" && location[0] === "packageFiles") return { status: "unchanged" };
+      if (choice.origin === "omit-template" && location[0] === "templates") return { status: "omitted" };
       const target = eligible.get(JSON.stringify([choice.target, kind, choice.origin]));
-      return choice.root === files.root && choice.source === source && choice.kind === kind && target ? { status: "chosen", target } : { status: "invalid" };
+      return target ? { status: "chosen", target } : { status: "invalid" };
     },
     unused: () => choices.filter(choice => !used.has(configPathChoiceKey(choice.projectId, choice.location))),
   };

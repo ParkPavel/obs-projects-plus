@@ -90,7 +90,8 @@ test.each([["Files/A.md", "Files/a.md"], ["Files/é.md", "Files/e\u0301.md"], ["
 
 test("unlisted files, repeated manifest identities and unknown/future manifest fields are rejected", async () => {
   const extra = new Map(entries); extra.set("Files/extra.md", encoder.encode("extra")); await rejected(encoded(extra), "invalid-manifest");
-  await rejected(manifestChange(manifest => { manifest.schemaVersion = 2; }), "invalid-manifest");
+  await rejected(manifestChange(manifest => { manifest.schemaVersion = 1; }), "old-project-zip");
+  await rejected(manifestChange(manifest => { manifest.files.find((file: { role: string }) => file.role !== "project").projectId = "unexpected"; }), "invalid-manifest");
   await rejected(manifestChange(manifest => { manifest.future = true; }), "invalid-manifest");
   await rejected(manifestChange(manifest => { manifest.projects.push(manifest.projects[0]); }), "invalid-manifest");
   await rejected(manifestChange(manifest => { manifest.files.push(manifest.files[0]); }), "invalid-manifest");

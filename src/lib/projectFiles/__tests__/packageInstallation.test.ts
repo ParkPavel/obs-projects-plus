@@ -37,7 +37,13 @@ async function fixture() {
       }
       if (data.has(path)) throw Error("occupied"); data.set(path, new Uint8Array(bytes));
     }),
-    recover: jest.fn(async (path, destination) => { if (data.has(destination)) throw Error("recovery occupied"); data.set(destination, data.get(path)!); data.delete(path); }),
+    recover: jest.fn(async (path, destination, expected) => {
+      const bytes = data.get(path);
+      if (expected && (!bytes || await binaryDigest(bytes) !== expected.sha256)) return false;
+      if (!bytes || data.has(destination)) throw Error("recovery occupied");
+      data.set(destination, bytes); data.delete(path);
+      return true;
+    }),
   };
   const run = () => installProjectPackage(storage, primary, plan, content, "AppConfig");
   return { plan, content, data, primary, storage, run, current: () => current };
@@ -84,6 +90,23 @@ test("rollback moves unchanged acknowledged bytes to recovery and retains user e
   await expect(g.run()).rejects.toThrow(); g.data.set("Imported/Note.md", encoder.encode("User edit"));
   expect((await rollbackProjectInstallation(g.storage, g.primary, "AppConfig")).retained).toEqual(["Imported/Note.md"]);
   expect(decoder.decode(g.data.get("Imported/Note.md"))).toBe("User edit");
+});
+
+test("rollback retains a file edited while the recovery folder is prepared", async () => {
+  const f = await fixture(), create = f.storage.createBinary, mkdir = f.storage.mkdir;
+  f.storage.createBinary = jest.fn(async (path, bytes) => {
+    if (path.endsWith("config.json")) throw Error("stop");
+    return create(path, bytes);
+  });
+  await expect(f.run()).rejects.toThrow("stop");
+  f.storage.mkdir = jest.fn(async path => {
+    if (path.includes("/Recovery")) f.data.set("Imported/Note.md", encoder.encode("Later user edit"));
+    return mkdir(path);
+  });
+  const result = await rollbackProjectInstallation(f.storage, f.primary, "AppConfig");
+  expect(result.retained).toEqual(["Imported/Note.md"]);
+  expect(result.moves).toEqual([]);
+  expect(decoder.decode(f.data.get("Imported/Note.md"))).toBe("Later user edit");
 });
 
 test("foreign destinations and changed payloads refuse before journal or primary mutation", async () => {

@@ -23,8 +23,9 @@ export function checkedPackageEntryPath(path: string, configDir: string): void {
 
 /** Unknown manifest fields/versions block interpretation; project payloads remain lossless. */
 export function validatePackageManifest(input: unknown, configDir: string): asserts input is PackageManifest {
-  const value = object(input, ["format", "schemaVersion", "settingsVersion", "rootProjectId", "createdAt", "projects", "dependencies", "files", "selection", "dependencyCoverage"]);
-  if (value['format'] !== "obs-projects-plus/package" || value['schemaVersion'] !== 1 || value['settingsVersion'] !== 4 ||
+  const value = object(input, ["format", "schemaVersion", "settingsVersion", "rootProjectId", "createdAt", "projects", "dependencies", "files", "links", "selection", "dependencyCoverage"]);
+  if (value['format'] === "obs-projects-plus/package" && value['schemaVersion'] === 1) throw new PackageInspectionError("old-project-zip");
+  if (value['format'] !== "obs-projects-plus/package" || value['schemaVersion'] !== 2 || value['settingsVersion'] !== 4 ||
       !text(value['rootProjectId'], 512) || !text(value['createdAt'], 32) || !Number.isFinite(Date.parse(value['createdAt'])) ||
       new Date(value['createdAt']).toISOString() !== value['createdAt'] || value['selection'] !== "configuration-and-explicit-files" ||
       value['dependencyCoverage'] !== "known-runtime-references") invalid();
@@ -41,9 +42,10 @@ export function validatePackageManifest(input: unknown, configDir: string): asse
   }
   if (!ids.has(value['rootProjectId'])) invalid();
   const names = new Set<string>(), describedProjects = new Set<string>();
+  const payload = new Map<string, unknown>();
   let total = 0;
   for (const item of value['files']) {
-    const file = object(item, ["path", "role", "sourcePath", "bytes", "sha256"]);
+    const file = object(item, ["path", "role", "sourcePath", "projectId", "bytes", "sha256"]);
     if (typeof file['path'] !== "string" || !hash(file['sha256']) || typeof file['bytes'] !== "number" ||
         !Number.isSafeInteger(file['bytes']) || file['bytes'] < 0 || file['bytes'] > PACKAGE_LIMITS.fileBytes) invalid();
     checkedPackageEntryPath(file['path'], configDir);
@@ -52,14 +54,28 @@ export function validatePackageManifest(input: unknown, configDir: string): asse
     names.add(key); total += file['bytes'];
     if (total > PACKAGE_LIMITS.totalBytes) throw new PackageInspectionError("size-limit");
     if (file['role'] === "project") {
-      if (!projectPaths.has(file['path']) || 'sourcePath' in file) invalid();
+      if (!projectPaths.has(file['path']) || 'sourcePath' in file || 'projectId' in file) invalid();
       describedProjects.add(file['path']);
     } else {
-      if (!text(file['sourcePath'], 240) || file['path'] !== "Files/" + file['sourcePath'] ||
+      if (!text(file['sourcePath'], 240) || file['path'] !== "Files/" + file['sourcePath'] || file['projectId'] !== value['rootProjectId'] ||
           file['role'] !== (/\.md$/i.test(file['sourcePath']) ? "note" : "attachment")) invalid();
+      payload.set(file['sourcePath'], file['role']);
     }
   }
   if (describedProjects.size !== projectPaths.size) invalid();
+  if ("links" in value) {
+    const links = value['links'];
+    if (!Array.isArray(links) || links.length > PACKAGE_LIMITS.dependencies) invalid();
+    const keys = new Set<string>();
+    for (const item of links) {
+      const link = object(item, ["note", "link", "target"]);
+      if (!text(link['note'], 240) || payload.get(link['note']) !== "note" || !text(link['target'], 240) || !payload.has(link['target']) ||
+          !text(link['link'], 1024) || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(link['link'])) invalid();
+      const key = JSON.stringify([link['note'], link['link']]);
+      if (keys.has(key)) invalid();
+      keys.add(key);
+    }
+  }
   for (const name of names) {
     const parts = name.split("/");
     for (let i = 1; i < parts.length; i++) if (names.has(parts.slice(0, i).join("/"))) invalid();

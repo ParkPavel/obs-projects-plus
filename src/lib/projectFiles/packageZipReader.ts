@@ -1,5 +1,6 @@
 import { checkedPackageEntryPath, packageNameKey } from "./packageManifest";
 import { PACKAGE_LIMITS, PackageInspectionError } from "./packagePolicy";
+import { yieldPackageWork } from "./packageYield";
 
 const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
   let value = index;
@@ -100,7 +101,7 @@ export async function readStoredProjectZip(input: Uint8Array, configDir: string,
     const content = bytes.subarray(entry.data, entry.data + entry.length);
     if (crc32(content, check) !== entry.crc) throw new PackageInspectionError("checksum");
     result.set(entry.path, content);
-    await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+    await yieldPackageWork();
   }
   check(); return { entries: result, archive: bytes };
 }

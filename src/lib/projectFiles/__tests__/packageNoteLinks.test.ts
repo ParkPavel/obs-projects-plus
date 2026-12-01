@@ -15,21 +15,40 @@ const saved = window.TextEncoder;
 beforeAll(() => Object.defineProperty(window, "TextEncoder", { value: TextEncoder, configurable: true }));
 afterAll(() => Object.defineProperty(window, "TextEncoder", { value: saved, configurable: true }));
 const project = { ...DEFAULT_PROJECT, id: "p", name: "P", dataSource: { kind: "folder" as const, config: { path: "Work", recursive: true } } };
-const manifest: PackageManifest = { format: "obs-projects-plus/package", schemaVersion: 1, settingsVersion: 4, rootProjectId: "p", createdAt: "2026-11-16T00:00:00.000Z", projects: [{ id: "p", name: "P", path: `Projects/${"a".repeat(64)}/Project.md`, baseRevision: "b".repeat(64), archived: false }], dependencies: [], selection: "configuration-and-explicit-files", dependencyCoverage: "known-runtime-references", files: [
+const manifest: PackageManifest = { format: "obs-projects-plus/package", schemaVersion: 2, settingsVersion: 4, rootProjectId: "p", createdAt: "2026-11-16T00:00:00.000Z", projects: [{ id: "p", name: "P", path: `Projects/${"a".repeat(64)}/Project.md`, baseRevision: "b".repeat(64), archived: false }], dependencies: [], selection: "configuration-and-explicit-files", dependencyCoverage: "known-runtime-references", files: [
   { path: `Projects/${"a".repeat(64)}/Project.md`, role: "project", bytes: 1, sha256: "c".repeat(64) },
-  ...["Work/Note.md", "Work/A.md", "Assets/image.png"].map(sourcePath => ({ path: "Files/" + sourcePath, sourcePath, role: sourcePath.endsWith(".md") ? "note" as const : "attachment" as const, bytes: 1, sha256: "d".repeat(64) })),
+  ...["Work/Note.md", "Work/A.md", "Assets/image.png"].map(sourcePath => ({ path: "Files/" + sourcePath, sourcePath, projectId: "p", role: sourcePath.endsWith(".md") ? "note" as const : "attachment" as const, bytes: 1, sha256: "d".repeat(64) })),
 ] };
 function ref(text: string, original: string, link: string): LinkCache {
   const from = text.indexOf(original);
   return { original, link, position: { start: { offset: from, line: 0, col: from }, end: { offset: from + original.length, line: 0, col: from + original.length } } };
 }
-function run(text: string, cache: CachedMetadata, choices: ConfigPathChoice[] = []) {
+function run(text: string, cache: CachedMetadata, choices: ConfigPathChoice[] = [], links?: PackageManifest["links"]) {
   const inventory = [{ path: "Local/A.md", kind: "file" as const }], config = previewPackageConfigPaths([project], manifest, "Imported", inventory, "AppConfig", []);
   const notes = new Map([["Work/Note.md", { text, cache }], ["Work/A.md", { text: "", cache: {} }]]);
-  return previewPackageNoteLinks(config, manifest, notes, choices, inventory, "AppConfig", []);
+  return previewPackageNoteLinks(config, links ? { ...manifest, links } : manifest, notes, choices, inventory, "AppConfig", []);
 }
 const choice = (source: string, target = "Imported/Work/A.md", origin: "planned" | "existing" = "planned"): ConfigPathChoice => ({ projectId: "p", root: "Imported", location: ["packageFiles", 0, "links", 0], source, target, origin, kind: "file" });
 const output = (r: ReturnType<typeof run>) => Buffer.from(r.content.get("Imported/Work/Note.md")!).toString("utf8");
+
+test("embedded sender targets remove ambiguity without consulting a same-name recipient note", () => {
+  const text = "[[Alias#Heading|Read]]";
+  const result = run(text, { links: [ref(text, text, "Alias#Heading")] }, [], [
+    { note: "Work/Note.md", link: "Alias#Heading", target: "Work/A.md" },
+  ]);
+  expect(result.issues).toEqual([]);
+  expect(output(result)).toBe("[[Imported/Work/A.md#Heading|Read]]");
+});
+
+test("an explicitly retained link keeps its exact text without referring to a recipient binding", () => {
+  const text = "[[Missing|Keep this label]]", cache = { links: [ref(text, text, "Missing")] };
+  const retained = { ...choice("Missing"), origin: "unchanged" as const, target: "" };
+  const result = run(text, cache, [retained]);
+  expect(result.issues).toEqual([]);
+  expect(result.changes).toEqual([]);
+  expect(output(result)).toBe(text);
+  expect(run(text, cache, [{ ...retained, root: "Other" }]).issues).toContainEqual(expect.objectContaining({ code: "invalid-binding" }));
+});
 
 test("wiki ambiguity requires intent, then preserves alias, heading and code that native syntax did not identify", () => {
   const text = 'See [[A#Heading|Alias]], [label](A.md "Title") and `[[A]]`.', cache = { links: [ref(text, "[[A#Heading|Alias]]", "A#Heading"), ref(text, '[label](A.md "Title")', "A.md")] };

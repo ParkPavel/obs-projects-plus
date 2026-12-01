@@ -1,5 +1,5 @@
 import { Setting, TFile, type App } from "obsidian";
-import { ProjectTransferModal as Modal } from "./transferModal";
+import { createTransferLayout, ProjectTransferModal as Modal } from "./transferModal";
 import { get } from "svelte/store";
 import { i18n } from "src/lib/stores/i18n";
 import { settings } from "src/lib/stores/settings";
@@ -21,13 +21,14 @@ export class ProjectFilesModal extends Modal {
   onOpen(): void {
     const t = (key: string) => get(i18n).t("project-files." + key);
     this.setTitle(t("title"));
-    this.contentEl.createEl("p", { text: t("description") });
+    const { body, actions } = createTransferLayout(this.contentEl);
+    body.createEl("p", { text: t("description") });
     if (get(settings).projects.some(project => project.dataSource.kind === "dataview" || project.additionalSources?.some(source => source.kind === "dataview"))) {
-      this.contentEl.createEl("p", { text: t("dataview-warning") });
+      body.createEl("p", { text: t("dataview-warning") });
     }
     const current = get(settings).preferences.projectFiles;
     let root = current?.root ?? "Projects Plus";
-    const folderError = this.contentEl.createEl("p", { attr: { role: "alert" } });
+    const folderError = body.createEl("p", { cls: "ppp-transfer-status", attr: { role: "alert" } });
     folderError.hidden = true;
     const explain = (value: string) => {
       const persisted = get(settings).preferences.projectFiles;
@@ -39,7 +40,7 @@ export class ProjectFilesModal extends Modal {
       try { nextCopyPreferences(persisted, value, persisted?.autoSync ?? false, this.app.vault.configDir); folderError.textContent = ""; folderError.hidden = true; return true; }
       catch { explain(value); return false; }
     };
-    const folder = new Setting(this.contentEl).setName(t("folder")).setDesc(t("folder-description"));
+    const folder = new Setting(body).setName(t("folder")).setDesc(t("folder-description"));
     this.field = new TextField({ target: folder.controlEl, props: { value: root, ariaLabel: t("folder"), validate: valid } }) as TextField & { syncForSubmit(): boolean; reset(value: string): void };
     const restoreSavedRoot = () => {
       root = get(settings).preferences.projectFiles?.root ?? "Projects Plus";
@@ -61,7 +62,7 @@ export class ProjectFilesModal extends Modal {
         restoreSavedRoot(); explain(event.detail.value);
       }
     });
-    const toggle = new Setting(this.contentEl).setName(t("automatic")).setDesc(t("automatic-description"));
+    const toggle = new Setting(body).setName(t("automatic")).setDesc(t("automatic-description"));
     let automaticControl: import("obsidian").ToggleComponent | undefined;
     toggle.addToggle(control => { automaticControl = control; control.setValue(current?.autoSync ?? false).onChange(autoSync => {
       if (!this.field?.syncForSubmit() || !valid(root)) { control.setValue(get(settings).preferences.projectFiles?.autoSync ?? false); return; }
@@ -74,11 +75,14 @@ export class ProjectFilesModal extends Modal {
       this.field?.$set({ value: root });
       automaticControl?.setValue(value.preferences.projectFiles?.autoSync ?? false);
     });
-    const status = this.contentEl.createEl("p", { attr: { role: "status", "aria-live": "polite" } });
-    const documents = this.contentEl.createEl("ul");
-    const action = new Setting(this.contentEl);
-    new Setting(this.contentEl).addButton(button => button.setButtonText(get(i18n).t("project-configuration.draft")).onClick(() => { void this.controller.openConfiguration("draft"); }));
-    new Setting(this.contentEl).addButton(button => button.setButtonText(get(i18n).t("project-configuration.restore")).onClick(() => { void this.controller.openConfiguration("restore"); }));
+    const status = body.createEl("p", { cls: "ppp-transfer-status", attr: { role: "status", "aria-live": "polite" } });
+    const documents = body.createEl("ul", { cls: "ppp-transfer-documents" });
+    const versions = body.createEl("details", { cls: "ppp-transfer-disclosure" });
+    versions.createEl("summary", { text: t("related-actions") });
+    versions.createEl("p", { text: t("scope") });
+    new Setting(versions).addButton(button => button.setButtonText(get(i18n).t("project-configuration.draft")).onClick(() => { void this.controller.openConfiguration("draft"); }))
+      .addButton(button => button.setButtonText(get(i18n).t("project-configuration.restore")).onClick(() => { void this.controller.openConfiguration("restore"); }));
+    const action = new Setting(actions);
     action.addButton(button => {
       button.setButtonText(t("sync")).setCta().onClick(async () => {
         if (!this.field?.syncForSubmit() || !valid(root)) return;
@@ -103,14 +107,12 @@ export class ProjectFilesModal extends Modal {
         }
       });
     });
-    this.contentEl.createEl("p", { text: t("scope") });
-    new Setting(this.contentEl).addButton(button => button.setButtonText(get(i18n).t("project-package.title")).onClick(async () => {
+    new Setting(versions).addButton(button => button.setButtonText(get(i18n).t("project-package.title")).onClick(async () => {
       if (!this.field?.syncForSubmit() || !valid(root)) return;
       const preferences = get(settings).preferences;
       if (!preferences.projectFiles) settings.updatePreferences({ ...preferences, projectFiles: nextCopyPreferences(undefined, root, false, this.app.vault.configDir) });
       await this.controller.openPackages();
-    }));
-    new Setting(this.contentEl).addButton(button => button.setButtonText(get(i18n).t("package-inspect.title")).onClick(() => {
+    })).addButton(button => button.setButtonText(get(i18n).t("project-manager.import")).onClick(() => {
       void this.controller.openInspector();
     }));
   }

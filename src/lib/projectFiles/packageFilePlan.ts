@@ -3,6 +3,7 @@ import { projectFileError } from "./document";
 import { packageNameKey, validatePackageManifest } from "./packageManifest";
 import { projectFilesRoot } from "./paths";
 import { PACKAGE_LIMITS } from "./packagePolicy";
+import { namedProjectPath } from "./packageNaming";
 import { createPackagePathGuard, snapshotVaultPathIndex, type VaultPathEntry } from "./packagePathPolicy";
 
 export type { VaultPathEntry } from "./packagePathPolicy";
@@ -47,13 +48,13 @@ function parents(path: string): string[] {
 }
 
 /**
- * Pure, bounded file placement preview for schema1 selected files. No extraction or overwrites.
+ * Pure, bounded file placement preview for the project package. No extraction or overwrites.
  * Existing-file equality never authorizes replacement. A future installer must recheck actual Vault
  * state and bytes, validate config/scope and resolve note links before any final publication.
  */
 export function planPackageFiles(
   manifest: PackageManifest, destination: string, existing: readonly VaultPathEntry[],
-  configDir: string, copyRoots: readonly string[],
+  configDir: string, copyRoots: readonly string[], emptySources: readonly string[] = [], readableConfigurations = false,
 ): PackageFilePlan {
   validatePackageManifest(manifest, configDir);
   const root = projectFilesRoot(destination, configDir);
@@ -68,15 +69,29 @@ export function planPackageFiles(
     });
   const index = snapshotVaultPathIndex(existing);
   const needed = new Set([...parents(root), root]);
-  // Manifest project document paths are unique, portable, fixed-length identifiers.
-  // Using that stable component keeps placement independent of newly allocated runtime IDs.
+  const configurationNames = new Set<string>();
   const configurations = manifest.projects.map(project => {
-    const destination = `${root}/Project settings/${project.path.split("/")[1]}.json`;
+    const directory = `${root}/Project settings`;
+    let destination = `${directory}/${project.path.split("/")[1]}.json`;
+    if (readableConfigurations) {
+      for (let n = 1; ; n++) {
+        destination = namedProjectPath(directory, project.name, n === 1 ? ".json" : ` (${n}).json`, configDir);
+        const key = packageNameKey(destination);
+        if (!configurationNames.has(key)) { configurationNames.add(key); break; }
+      }
+    }
     checkDestination(destination, true);
     for (const parent of parents(destination)) needed.add(parent);
     return Object.freeze({ projectId: project.id, destination });
   });
   const fileMap = new Map<string, string>(), folderMap = new Map<string, string>();
+  for (const source of emptySources) {
+    const target = source ? `${root}/${projectFilesRoot(source, configDir)}` : root;
+    checkDestination(target);
+    folderMap.set(source, target);
+    for (const parent of parents(target)) needed.add(parent);
+    needed.add(target);
+  }
   for (const file of files) {
     for (const parent of parents(file.destination)) needed.add(parent);
     fileMap.set(file.source, file.destination);

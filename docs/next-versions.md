@@ -1,8 +1,8 @@
-# After 3.7.2: what comes next
+# Projects Plus 3.7.3 and 3.7.4
 
 [Русский](next-versions-RU.md) · [Roadmap](../ROADMAP.md)
 
-**3.7.2 is released. The next cycle starts with architecture and documentation, followed by implementation.** These are plans, not features in your installed version. No dates are committed.
+The 3.7.3 transfer features are described in the [user guide](development-3.7.3.md). Version 3.7.4 is planned.
 
 ## 3.7.3: synchronization, backups and project exchange
 

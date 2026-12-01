@@ -42,10 +42,12 @@ export interface ProjectInstallationPlan {
   readonly copyRoot: string;
   readonly projects: { readonly project: ProjectDefinition; readonly archived: boolean; readonly configuration: InstalledProjectConfiguration }[];
   readonly files: InstallationFile[];
+  /** Explicit source folders which may have no files in the package. */
+  readonly sourceFolders?: readonly string[];
 }
 export interface InstallationStorage extends ProjectStageStorage {
   /** Move to an unused recovery path, preserving bytes even if a user edits during the move. */
-  recover(path: string, destination: string): Promise<void>;
+  recover(path: string, destination: string, expected?: InstallationFile): Promise<boolean>;
 }
 export interface InstallationPrimary {
   /** Actual confirmed store reference, suitable as the writer's expected value. */
@@ -69,7 +71,9 @@ function print(journal: Journal): string {
 
 /** Revalidated on resume; a mutable journal is not trusted merely because its filename matches. */
 export function validateInstallationPlan(input: unknown, configDir: string, roots: readonly string[]): asserts input is ProjectInstallationPlan {
-  keys(input, ["format", "schemaVersion", "owner", "archivePath", "archiveHash", "root", "copyRoot", "projects", "files"]);
+  const fields = ["format", "schemaVersion", "owner", "archivePath", "archiveHash", "root", "copyRoot", "projects", "files"];
+  if (jsonObject(input) && Object.hasOwn(input, "sourceFolders")) fields.push("sourceFolders");
+  keys(input, fields);
   if (input['format'] !== "obs-projects-plus/installation" || input['schemaVersion'] !== 1 ||
       typeof input['owner'] !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(input['owner']) || !hash(input['archiveHash']) ||
       typeof input['archivePath'] !== "string" || typeof input['root'] !== "string" || typeof input['copyRoot'] !== "string") fail("invalid plan");
@@ -90,10 +94,21 @@ export function validateInstallationPlan(input: unknown, configDir: string, root
     paths.set(key, file as unknown as InstallationFile);
   }
   const folders = new Map<string, string>();
-  for (const file of paths.values()) for (const parent of ancestors(file.path)) {
+  const addFolder = (parent: string) => {
     const key = packageNameKey(parent), prior = folders.get(key);
     if (paths.has(key) || prior !== undefined && prior !== parent) fail("parent collision");
     folders.set(key, parent);
+  };
+  for (const file of paths.values()) for (const parent of ancestors(file.path)) addFolder(parent);
+  if (fields.includes("sourceFolders")) {
+    const sources = input['sourceFolders'];
+    if (!Array.isArray(sources) || sources.length > PACKAGE_LIMITS.dependencies || new Set(sources).size !== sources.length) fail("invalid source folders");
+    for (const source of sources) {
+      if (typeof source !== "string" || source !== root && !source.startsWith(root + "/")) fail("invalid source folder");
+      guard(source);
+      for (const parent of ancestors(source)) addFolder(parent);
+      addFolder(source);
+    }
   }
   const ids = new Set<string>(), configPaths = new Set<string>();
   const validatedProjects: ProjectDefinition[] = [];
@@ -164,6 +179,7 @@ export async function installProjectPackage(storage: InstallationStorage, primar
   if (raw === null) {
     if (initial.preferences.projectFiles?.pendingImport) fail("another operation pending");
     for (const file of plan.files) if (await storage.kind(file.path) !== null) fail("destination occupied");
+    for (const folder of plan.sourceFolders ?? []) if (await storage.kind(folder) !== null) fail("source folder occupied");
     check(); await ensureProjectFolders(storage, pending.journal.slice(0, pending.journal.lastIndexOf("/")));
     raw = print(journal); await checkedProjectWrite(storage, pending.journal, null, raw);
   }
@@ -198,6 +214,11 @@ export async function installProjectPackage(storage: InstallationStorage, primar
     const value = await primary.read(); check();
     if (value.preferences.projectFiles?.root !== plan.copyRoot || !samePending(value.preferences.projectFiles.pendingImport, pending)) fail("pending ownership changed");
   };
+  for (const folder of plan.sourceFolders ?? []) {
+    await guard();
+    await ensureProjectFolders(storage, folder);
+    await guard();
+  }
   for (const file of plan.files) {
     await guard();
     if (journal.completed.includes(file.path)) { await verifyFile(storage, file, check); continue; }
@@ -220,7 +241,10 @@ export async function installProjectPackage(storage: InstallationStorage, primar
     archives: [...current.archives, ...plan.projects.filter(item => item.archived).map(item => capture(item.project))], preferences: { ...capture(current.preferences), projectFiles: preferences } };
   // A failed result may still have touched disk. Keep the journal and quarantine for reconciliation.
   if (await primary.commit(current, candidate) !== "confirmed") fail("project publication unconfirmed");
-  journal.state = "complete"; next = print(journal); check(); await checkedProjectWrite(storage, pending.journal, raw, next);
+  journal.state = "complete"; next = print(journal);
+  // Publication is already confirmed. The receipt is authoritative even if
+  // writing the final journal label is interrupted.
+  try { check(); await checkedProjectWrite(storage, pending.journal, raw, next); } catch { /* Retain the journal for diagnosis. */ }
   return receipt;
 }
 async function verifyFile(storage: InstallationStorage, file: InstallationFile, check: () => void): Promise<void> {
@@ -264,12 +288,13 @@ export async function resumeProjectInstallation(storage: InstallationStorage, pr
 
 /** Explicit rollback retains edited/unacknowledged files; unchanged acknowledged bytes move to recovery. */
 export async function rollbackProjectInstallation(storage: InstallationStorage, primary: InstallationPrimary, configDir: string,
-  check: () => void = () => {}): Promise<{ recovered: string[]; retained: string[] }> {
+  check: () => void = () => {}): Promise<{ recovered: string[]; retained: string[]; moves: { source: string; destination: string }[] }> {
   const loaded = await pendingJournal(storage, primary, configDir, check);
   let { current } = loaded;
   const { pending, raw, journal } = loaded;
   if (current.preferences.projectFiles?.installations?.some(item => item.id === pending.id)) fail("already published");
   const recovered: string[] = [], retained: string[] = [];
+  const moves: { source: string; destination: string }[] = [];
   for (const file of journal.plan.files) {
     check(); let bytes: Uint8Array | null;
     try { bytes = await storage.readBinary(file.path); }
@@ -281,7 +306,10 @@ export async function rollbackProjectInstallation(storage: InstallationStorage, 
     await ensureProjectFolders(storage, destination.slice(0, destination.lastIndexOf("/")));
     current = await primary.read(); check();
     if (!samePending(current.preferences.projectFiles?.pendingImport, pending)) fail("pending ownership changed");
-    await storage.recover(file.path, destination); recovered.push(destination);
+    if (await storage.recover(file.path, destination, file)) {
+      recovered.push(destination);
+      moves.push({ source: file.path, destination });
+    } else retained.push(file.path);
   }
   current = await primary.read(); check();
   if (!samePending(current.preferences.projectFiles?.pendingImport, pending)) fail("pending ownership changed");
@@ -290,5 +318,5 @@ export async function rollbackProjectInstallation(storage: InstallationStorage, 
   if (await primary.commit(current, candidate) !== "confirmed") fail("rollback publication unconfirmed");
   journal.state = "rolled-back";
   check(); await checkedProjectWrite(storage, pending.journal, raw, print(journal));
-  return { recovered, retained };
+  return { recovered, retained, moves };
 }

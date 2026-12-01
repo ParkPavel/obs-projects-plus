@@ -507,7 +507,8 @@
         <slot {project} {view} {source} {frame} />
       </DataFrameProvider>
     {:else if $settings.projects.length === 0}
-      <ProjectsEmptyState on:createDemo={() => void createDemo()} on:createProject={openCreateProject} />
+      <ProjectsEmptyState on:createDemo={() => void createDemo()} on:createProject={openCreateProject}
+        on:importProject={() => void get(plugin)?.projectFiles?.openInspector()} />
     {/if}
   </div>
 
@@ -547,6 +548,7 @@
         viewId = event.detail;
       }}
       on:addProject={openCreateProject}
+      on:manageProjects={() => { closeSettingsMenu(); void get(plugin)?.projectFiles?.openManagement(openCreateProject); }}
       on:createDemo={() => {
         closeSettingsMenu();
         void createDemo();

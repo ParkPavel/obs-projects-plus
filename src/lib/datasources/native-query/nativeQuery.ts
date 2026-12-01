@@ -56,7 +56,7 @@ import { TagDataSource } from "../tag/datasource";
  */
 export type NativeQuerySource =
   | { readonly kind: "folder"; readonly path: string; readonly recursive?: boolean }
-  | { readonly kind: "tag"; readonly tag: string; readonly hierarchy?: boolean };
+  | { readonly kind: "tag"; readonly tag: string; readonly hierarchy?: boolean; readonly folder?: string };
 
 /**
  * A lightweight ad-hoc query. All clauses except `from` are optional.
@@ -159,6 +159,7 @@ async function acquireBaseFrame(
     config: {
       tag: source.tag,
       hierarchy: source.hierarchy ?? false,
+      ...(source.folder ? { folder: source.folder } : {}),
     },
   }, excludedNotes, deps);
   const ds = new TagDataSource(deps.fileSystem, project, deps.preferences);

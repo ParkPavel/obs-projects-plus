@@ -34,3 +34,15 @@ test("desktop retains host geometry and supports a container from its own docume
   expect(container.style.height).toBe("12rem"); layout.destroy();
   expect(container.style.height).toBe("12rem");
 });
+
+test("a focused field covered by the fixed action area is revealed inside the transfer body", () => {
+  const container = document.createElement("div"), body = document.createElement("div"), input = document.createElement("input");
+  document.body.classList.add("is-mobile"); document.body.append(container);
+  body.className = "ppp-transfer-body"; container.append(body); body.append(input);
+  body.getBoundingClientRect = () => ({ top: 40, bottom: 200, height: 160 }) as DOMRect;
+  input.getBoundingClientRect = () => ({ top: 205, bottom: 240 }) as DOMRect;
+  input.scrollIntoView = jest.fn();
+  const layout = transferModalViewport(container);
+  try { input.focus(); expect(input.scrollIntoView).toHaveBeenCalledWith({ block: "nearest", behavior: "auto" }); }
+  finally { layout.destroy(); container.remove(); document.body.classList.remove("is-mobile"); }
+});

@@ -8,7 +8,7 @@ Downloadable versions and their publication dates are listed in
 The version in [manifest.json](https://github.com/ParkPavel/obs-projects-plus/blob/main/manifest.json) identifies this source tree; it does not
 mean that a new release has been published.
 
-## 3.7.3 — Unreleased
+## 3.7.3
 
 - Visible configuration copies, immutable snapshots and optional outbound synchronization; data.json remains authoritative.
 - ZIP project packages with selected notes and attachments, fresh identity mapping, explicit path/source/link decisions and visible JSON configuration beside imported notes.
@@ -16,7 +16,10 @@ mean that a new release has been published.
 - Reviewed external/AI configuration edits and snapshot restore with before-change backups; unique-ID counters never decrease.
 - Explicit file sharing when supported, with a saved-file fallback on other devices.
 
-This development version is not published or accepted yet. See the [workflow and limits](docs/development-3.7.3.md); physical iPhone acceptance remains separate from automated checks.
+- A project management panel in Obsidian settings, an import entry point from the empty view, and mobile layouts that keep the next action accessible.
+- Export presets for all notes in a project, individual files, folders, tags, and settings only. ZIP creation and verification remain responsive when the Obsidian window is in the background.
+
+See the [project transfer guide](docs/development-3.7.3.md) for workflow, compatibility, and limits.
 
 ## 3.7.2 — 2026-11-14
 

@@ -1,6 +1,15 @@
 import { Modal, FuzzySuggestModal, type App } from "obsidian";
 import { fitVisibleViewport } from "src/ui/actions/fitVisibleViewport";
 
+/** Native modal heading, one scrolling body, and an optional fixed action area. */
+export function createTransferLayout(content: HTMLElement, appearance?: "ppp-import-wizard" | "ppp-package-wizard") {
+  content.classList.add("ppp-transfer-flow");
+  if (appearance) content.classList.add(appearance);
+  const body = content.createDiv({ cls: "ppp-transfer-body" });
+  const actions = content.createDiv({ cls: "ppp-transfer-actions" });
+  return { body, actions };
+}
+
 /** One owned viewport subscription for each open native transfer window. */
 export function transferModalViewport(container: HTMLElement) {
   const idle = { destroy() {} };

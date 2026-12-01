@@ -47,6 +47,7 @@ afterEach(() => { controller.dispose();jest.useRealTimers(); });
 test("manual copy waits for the primary writer and passes only matching persisted state", async () => {
   await expect(controller.sync()).resolves.toEqual(receipt);
   expect(flush).toHaveBeenCalledTimes(1);
+  expect(flush).toHaveBeenCalledWith(true);
   expect(runCopy).toHaveBeenCalledWith(expect.anything(), "Project copies", disk, "AppConfig");
   expect(get(controller.status).kind).toBe("saved");
 });
@@ -76,6 +77,7 @@ test("automatic updates are opt-in and bursts coalesce", async () => {
   controller.onConfirmed(disk);controller.onConfirmed(disk);controller.onConfirmed(disk);
   await jest.advanceTimersByTimeAsync(799);expect(runCopy).not.toHaveBeenCalled();
   await jest.advanceTimersByTimeAsync(1);expect(runCopy).toHaveBeenCalledTimes(1);
+  expect(flush).toHaveBeenCalledWith(false);
 });
 test("disabling the automatic preference or unloading retires pending work", async () => {
   persist(state(true));controller.onConfirmed(disk);

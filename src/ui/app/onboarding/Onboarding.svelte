@@ -115,7 +115,7 @@ published: false
 </div>
 
 <style>
-  .ppp-onboarding-template { width: 100%; min-height: 2.75rem; height: auto; white-space: normal; overflow-wrap: anywhere; }
+  .ppp-onboarding-template { width: 100%; min-height: var(--ppp-touch-target-min); height: auto; white-space: normal; overflow-wrap: anywhere; }
   /* The demo card: a real block with its own height, so the title and the
      summary wrap inside it at any width (the profile cards it replaces let
      their text run over the border). */

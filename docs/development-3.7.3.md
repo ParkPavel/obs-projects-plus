@@ -1,10 +1,8 @@
-# 3.7.3 development: copies, packages and transfer
+# Projects Plus 3.7.3: copies, packages and transfer
 
 [Русский](development-3.7.3-RU.md) · [Specification](plan-3.7.3.md)
 
-Following testing on 23 November 2026, the owner requested a usability redesign. The [management panel and wizard specification](project-management-ux-3.7.3.md) defines the next increment; functional candidate verification does not establish release-ready usability.
-
-Status: **in development on the 3.7.3 branch; not published and not accepted**. The published stable plugin remains 3.7.2, and `main` and the release tag are unchanged. This page describes behaviour implemented in the development branch; it is not a release announcement.
+Manage projects in Obsidian settings or from the Projects view. To import a template into an empty view, choose **Open template**.
 
 ## What the increment adds
 
@@ -13,9 +11,9 @@ Visible configuration copies, versioned package archives, an inspector and expli
 A typical path through the feature:
 
 1. Keep readable copies of project settings in a visible folder.
-2. Save a project as a ZIP package, with only the files you choose.
+2. Open **Projects → Project actions → Share project**. Choose all notes from the project source, files by folder or tag, individual files, or settings only. Review the contents before saving the ZIP.
 3. Inspect a received package and prepare its files.
-4. Check the destination folder and confirm the bindings and source scopes.
+4. Check the suggested folder, choose an existing vault folder or type a new one. Review any files and source scopes that require your input.
 5. Install with fresh identities; resume or roll back if installation is interrupted.
 
 Steps 3 to 5 are optional: an archive can be inspected, copied through the file system or kept as a backup without installing anything.
@@ -39,9 +37,9 @@ Removing a project never deletes its copies. After the destination changes, prev
 
 ## Packages
 
-Package a project (ZIP) takes the active or archived project, adds the known transitive definitions, and includes only the individual notes, templates and attachments you select. The preview shows projects, file count, size and unresolved known references; saving writes the archive and verifies the bytes it read back. Different existing content is never overwritten.
+Package a project (ZIP) offers three modes for active or archived projects. Choose specific files, collect all notes and templates from the selected project's native sources, or include only settings. In the automatic mode, enable linked attachments separately. Related projects contribute their settings. Check the actual list of files and any unresolved references before saving.
 
-Format schema1 is experimental: manifest.json, Projects/ID-hash/Project.md and the selected files under Files/original-vault-path, with sizes and SHA-256. The writer uses pinned fflate 0.8.3 and stored entries only, so no compression and no background worker are involved.
+ZIP schema 2 records the root project for each included note or attachment. The manifest lists file sizes and SHA-256 digests. Export again from the source project if you have a ZIP from an earlier test build. Projects Plus uses stored ZIP entries.
 
 Bounds: 256 entries including the manifest, 4 MiB per file, 16 MiB total data, 20 MiB archive, 100 project definitions, 512 KiB manifest and 4096 known references. Encrypted, compressed and ZIP64 archives and unsafe paths are refused.
 
@@ -57,17 +55,17 @@ Preparation can be interrupted, cleaned up and repeated. Changed payloads, forei
 
 ## Destination and bindings
 
-Checking the import folder preserves the selected subtrees and lists the destination of every selected note and attachment. One visible JSON configuration per project is planned under Project settings/ID-hash.json, also for configuration-only packages.
+Checking the import folder preserves the selected subtrees and lists the destination of each note and attachment. The plan also shows a JSON configuration named for each project in the `Project settings` subfolder, including for settings-only archives.
 
 Existing files, occupied folders, parent-file conflicts and case or NFC aliases block placement; equal bytes never authorise replacement.
 
-Bindings are explicit for notes, templates, external sources, primary and additional source folders, and the folder used for new notes; a tag-based project must choose its creation folder. A source keep rule can cover existing and future recipient notes, and that scope is shown before you confirm. Query and formula strings are never rewritten or evaluated by these checks.
+The root tag project reads notes in the import folder or its mapped source subtree. The new-note folder stays within that scope. If a template is missing, select a replacement or explicitly import without it. A source rule kept for a related project can cover existing and future recipient notes. Review that scope before confirming.
 
 ## Note links and references
 
 Note links are moved at their real native positions: Markdown links, wiki links, embeds, reference definitions and YAML scalars. Alias, heading, block, title and code text are preserved.
 
-Schema1 carries no sender resolution catalogue, so ambiguous wiki links and external links need explicit bindings; the plugin never guesses by basename.
+Schema 2 records resolved sender links when both files are in the ZIP. For a link without an included target, choose a local target or explicitly keep the original link text.
 
 Unsupported link styles and contexts are retained and block activation instead of being dropped. Board and Gallery cards remap their order only when the stored row IDs are native; persisted rows produced by transforms or other views block safe transfer. Deterministic canonicalisation of legacy tables preserves exactly the pages that are empty today.
 

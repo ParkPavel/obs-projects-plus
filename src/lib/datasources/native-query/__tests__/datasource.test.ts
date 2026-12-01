@@ -114,6 +114,15 @@ describe("NativeQueryDataSource — queryAll", () => {
     expect(frame.records.length).toBe(2);
   });
 
+  it("shares the tag folder restriction between acquisition and includes", async () => {
+    const fs = await makeFs(Object.fromEntries(["Imported/a.md", "Imported/sub/b.md", "Imported-other/a.md", "Elsewhere/a.md"].map(path => [path, "---\ntags: daily\n---\n"])));
+    const project = makeProject({ kind: "native-query", config: { from: { kind: "tag", tag: "daily", hierarchy: false, folder: "Imported" } } });
+    const source = new NativeQueryDataSource(fs, project, defaultPrefs);
+    expect(source.includes("Imported-other/a.md")).toBe(false);
+    expect(source.includes("Imported/sub/b.md")).toBe(true);
+    expect((await source.queryAll()).records.map(record => record.id).sort()).toEqual(["Imported/a.md", "Imported/sub/b.md"]);
+  });
+
   it("reads from a tag source", async () => {
     const fs = await makeFs({
       "a.md": "---\ntags: daily\n---\n",

@@ -728,6 +728,17 @@
           }}
         />
       </SettingItem>
+      <SettingItem name={$i18n.t("package-inspect.binding-purpose-source-folder")} vertical>
+        <PathSuggestField
+          bind:this={folderField}
+          files={$pathSource.folders}
+          contextKey={`${project.id}:tag-folder`}
+          ariaLabel={$i18n.t("package-inspect.binding-purpose-source-folder")}
+          value={project.dataSource.config.folder ?? ""}
+          placeholder="/"
+          on:change={({ detail: folder }) => patchPrimaryConfig({ folder: folder || undefined })}
+        />
+      </SettingItem>
     {/if}
 
     {#if project.dataSource.kind === "dataview"}
@@ -859,6 +870,17 @@
             on:check={({ detail: hierarchy }) => nqUpdateFrom({ hierarchy })}
           />
         </SettingItem>
+        <SettingItem name={$i18n.t("package-inspect.binding-purpose-source-folder")} vertical>
+          <PathSuggestField
+            bind:this={folderField}
+            files={$pathSource.folders}
+            contextKey={`${project.id}:query-tag-folder`}
+            ariaLabel={$i18n.t("package-inspect.binding-purpose-source-folder")}
+            value={project.dataSource.config.from.folder ?? ""}
+            placeholder="/"
+            on:change={({ detail: folder }) => nqUpdateFrom({ folder: folder || undefined })}
+          />
+        </SettingItem>
       {/if}
 
       <SettingItem
@@ -977,6 +999,15 @@
                   placeholder="#tag"
                   on:input={({ detail: tag }) => updateAdditionalSourceConfig(rowId, { tag, hierarchy: src.config.hierarchy ?? false })}
                   on:commit={({ detail: tag }) => updateAdditionalSourceConfig(rowId, { tag, hierarchy: src.config.hierarchy ?? false })}
+                />
+                <PathSuggestField
+                  bind:this={additionalPathFields[String(rowId)]}
+                  ariaLabel={$i18n.t("package-inspect.binding-purpose-source-folder")}
+                  files={$pathSource.folders}
+                  contextKey={`${project.id}:additional-tag-folder:${rowId}`}
+                  value={src.config.folder ?? ""}
+                  placeholder="/"
+                  on:change={({ detail: folder }) => updateAdditionalSourceConfig(rowId, { folder: folder || undefined })}
                 />
               {:else if src.kind === "dataview"}
                 <ValueSuggestField

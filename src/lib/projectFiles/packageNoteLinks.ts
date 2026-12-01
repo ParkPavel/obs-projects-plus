@@ -95,6 +95,7 @@ function spans(text: string, cache: CachedMetadata): Span[] {
 export function previewPackageNoteLinks(configuration: PackageConfigPathPreview, manifest: PackageManifest, notes: ReadonlyMap<string, NativeNoteInspection>,
   choices: readonly ConfigPathChoice[], existing: readonly VaultPathEntry[], configDir: string, roots: readonly string[]) {
   const files = configuration.files, explicit = createConfigPathBindings(files, existing, configDir, roots, choices);
+  const senderLinks = new Map((manifest.links ?? []).map(({ note, link, target }) => [JSON.stringify([note, link]), target]));
   const bindings: ConfigPathBindingOption[] = [], issues: ConfigPathIssue[] = [], changes: ConfigPathChange[] = [], content = new Map<string, Uint8Array>();
   let total = 0, work = 0;
   for (const [fi, file] of files.files.entries()) {
@@ -107,16 +108,17 @@ export function previewPackageNoteLinks(configuration: PackageConfigPathPreview,
         if (++work > PACKAGE_LIMITS.dependencies) return fail();
         const location = [...at, "links", ri], source = span.link, path = splitLink(source).path;
         let defaultTarget: string | undefined;
-        // Wiki paths have no sender resolution catalogue in schema1. Even a
-        // single selected basename is not evidence that it was the original target.
-        if (span.syntax === "markdown" || span.syntax === "definition" || path.startsWith("./") || path.startsWith("../") || path.startsWith("/")) {
+        const senderTarget = senderLinks.get(JSON.stringify([file.source, source]));
+        if (senderTarget) defaultTarget = files.fileDestination(senderTarget);
+        else if (span.syntax === "markdown" || span.syntax === "definition" || path.startsWith("./") || path.startsWith("../") || path.startsWith("/")) {
           const resolved = resolveRelative(file.source, decodeURIComponent(path));
           if (resolved) try { defaultTarget = files.fileDestination(resolved); } catch { /* Requires an explicit recipient binding. */ }
         }
         const selected = explicit.resolve(projectId, location, source, "file"), target = selected.status === "chosen" ? selected.target.path : selected.status === "invalid" ? undefined : defaultTarget;
         bindings.push({ projectId, location, source, kind: "file", purpose: "note-link", context: file.source,
-          mode: selected.status === "chosen" ? "explicit" : selected.status === "invalid" ? "invalid" : defaultTarget ? "selected" : "missing", defaultMode: defaultTarget ? "selected" : "missing",
+          mode: selected.status === "chosen" ? "explicit" : selected.status === "unchanged" ? "unchanged" : selected.status === "invalid" ? "invalid" : defaultTarget ? "selected" : "missing", defaultMode: defaultTarget ? "selected" : "missing",
           ...(defaultTarget ? { defaultTarget } : {}), ...(target ? { target, origin: selected.status === "chosen" ? selected.target.origin : "planned" as const } : {}) });
+        if (selected.status === "unchanged") continue;
         if (!target) { issues.push({ projectId, location, source, code: selected.status === "invalid" ? "invalid-binding" : "unbound-file" }); continue; }
         const replacement = rewrite(span, target, file.destination);
         changes.push({ projectId, location, source, destination: target });

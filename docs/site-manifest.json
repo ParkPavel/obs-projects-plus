@@ -31,6 +31,8 @@
     "docs/plan-3.7.4.md",
     "docs/project-management-ux-3.7.3-RU.md",
     "docs/project-management-ux-3.7.3.md",
+    "docs/project-transfer-architecture-3.7.3-RU.md",
+    "docs/project-transfer-architecture-3.7.3.md",
     "docs/release-3.7.2-RU.md",
     "docs/release-3.7.2.md",
     "docs/site-maintenance-RU.md",
@@ -47,19 +49,19 @@
   "files": [
     {
       "name": "read/project-readme.html",
-      "sha256": "51bea470c4242961a6ec33f661f444dce55ffcf8fb926649554cbb61c9528840"
+      "sha256": "1e3f7d92b97c415153c353eed556b4fc2afaf2685b776b523ed89c7ded5651ef"
     },
     {
       "name": "read/readme-ru.html",
-      "sha256": "2afcd8a9412ae9f7bb8c887d042d404bcf61bac77e8a3a09b5297863dd8457ba"
+      "sha256": "6b0ec3c29a4b91178e00060a0b8e7e7d181c9699154f7f632b6fbcdca908aebc"
     },
     {
       "name": "read/changelog.html",
-      "sha256": "da1aac41eeca37b4791c2bf6012b2ab0d25e84109af03c37b723f1254dba8253"
+      "sha256": "96d860cf0d9a6a84695023476696fe4241bd81eb9c11df29d2093e063a8cf58e"
     },
     {
       "name": "read/changelog-ru.html",
-      "sha256": "4d1c7f3e1e96e0b5d7126c1deea41cf5613707b6ba2f56ee5b919d1c77f1b21b"
+      "sha256": "b2a974a37150451d772112faec64719d96bed0cc6218c6cdc7a2ef6a7a65fc15"
     },
     {
       "name": "read/roadmap.html",
@@ -119,19 +121,19 @@
     },
     {
       "name": "read/development-3.7.3-ru.html",
-      "sha256": "45ad61cda37bb0ff56c3b7d763f88ba52ed3874b51a9c0b2484790ca05b0207c"
+      "sha256": "0fb7a2fa05947848c051870df610c1e82a492ac360a7211d5475f613909965c4"
     },
     {
       "name": "read/development-3.7.3.html",
-      "sha256": "6c784962b26a324d0971010a0ed625e0bad7904d6bac6dd443b391f2768ccd26"
+      "sha256": "b600496e1a4e91db876983e93f8fa775ec5757608e284a05aa00da051a1f017c"
     },
     {
       "name": "read/next-versions-ru.html",
-      "sha256": "f2b60525f0325302b034da8d25416a90ddd6f5b99587e9556f94d9d3ae85aebc"
+      "sha256": "b5ebc3265366bb9d97bf29618e67bbc5362cb5db72007906d4afaa2f1e38301c"
     },
     {
       "name": "read/next-versions.html",
-      "sha256": "963dea67536cf8e73457474515f5862474b454eebc3fb960777b93b9cf77eb9f"
+      "sha256": "2abb24324019d6526f2497e51252304e8ed743156642a34dcae2e0f4714c74a7"
     },
     {
       "name": "read/plan-3.7.3-ru.html",
@@ -151,11 +153,19 @@
     },
     {
       "name": "read/project-management-ux-3.7.3-ru.html",
-      "sha256": "545780f699d71788e22df08eace1d67de932cd622b82b770fb91eba361966976"
+      "sha256": "b8c7e864cb649e4c98f1f8dfe92b00bc1c898f620361c3ba1081acdf6d341ae7"
     },
     {
       "name": "read/project-management-ux-3.7.3.html",
-      "sha256": "9fe094b2c365fb3b08da1ccd37714496b78d6922925164f1c2cfa9efda665a45"
+      "sha256": "f73ac418b0104f87a4d67ae56b6c53fbc60ecaeece587d3954ae1b2a176b2197"
+    },
+    {
+      "name": "read/project-transfer-architecture-3.7.3-ru.html",
+      "sha256": "cd48534b83983318db77874b0c0f03c97d39e474330496a57dd1aa33710cb022"
+    },
+    {
+      "name": "read/project-transfer-architecture-3.7.3.html",
+      "sha256": "603b2016aab39cd11698876846f37742a38585fa82192e1b0c97cc67c99d100b"
     },
     {
       "name": "read/release-3.7.2-ru.html",
@@ -263,15 +273,15 @@
     },
     {
       "name": "index.html",
-      "sha256": "b06bb256d3d3f23fd5a71e61774b2125703522e51417682cdb2865d69eb1153f"
+      "sha256": "bcda755d15c15e82af004236ebaf1d0029422ae4291b7ad3595ed21eb29c5678"
     },
     {
       "name": "en.html",
-      "sha256": "28537d3b70bdf8dc8692a30b30ec4f5dd0251785e26302e37065d6b0e22aad71"
+      "sha256": "05289fa5b700827ff2e4250a7b37a3680d7204ba7adcb748b1d5101e5630ee39"
     },
     {
       "name": "search-index.json",
-      "sha256": "cc2d03acc05ce8ad8b0ae931bf7e7098fde23921331939d8e883af3fb85017e8"
+      "sha256": "37393dff0a046ab4b982814d13d91d3d3ab197eb36a2064431c4c1ee244211cd"
     },
     {
       "name": ".nojekyll",

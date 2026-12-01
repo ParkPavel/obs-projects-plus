@@ -13,7 +13,7 @@ const KNOWN_WIDGETS = new Set(["data-table", "chart", "stats", "comparison", "ch
 export interface ConfigPathIssue {
   readonly projectId: string;
   readonly location: Location;
-  readonly code: "invalid-shape" | "unbound-file" | "unbound-folder" | "scope-choice-required" | "creation-folder-choice-required" | "unsupported-config" | "invalid-binding" | "stale-binding" | "invalid-scope-choice" | "stale-scope-choice" | "schema-invalid" | "schema-unsupported" | "note-inspection-required" | "unsupported-note-link";
+  readonly code: "invalid-shape" | "unbound-file" | "unbound-folder" | "scope-choice-required" | "creation-folder-choice-required" | "tag-destination-not-empty" | "unsupported-config" | "invalid-binding" | "stale-binding" | "invalid-scope-choice" | "stale-scope-choice" | "schema-invalid" | "schema-unsupported" | "note-inspection-required" | "unsupported-note-link";
   readonly source?: string;
 }
 export interface ConfigPathChange {
@@ -32,6 +32,7 @@ export interface ConfigPathScope {
   readonly context: string;
   readonly recursive?: boolean;
   readonly hierarchy?: boolean;
+  readonly importFolder?: string;
 }
 export interface PackageConfigPathPreview {
   readonly stage: "configuration-path-preview";
@@ -51,11 +52,12 @@ export interface ConfigPathBindingOption {
   readonly kind: "file" | "folder";
   readonly purpose: "template" | "excluded-note" | "source-folder" | "creation-folder" | "cover" | "record" | "note-link";
   readonly context: string;
-  readonly mode: "selected" | "inherited" | "missing" | "explicit" | "invalid";
+  readonly mode: "selected" | "inherited" | "missing" | "explicit" | "invalid" | "unchanged" | "omitted";
   readonly defaultMode: "selected" | "inherited" | "missing";
   readonly defaultTarget?: string;
   readonly target?: string;
   readonly origin?: "existing" | "planned";
+  readonly withinFolder?: string;
 }
 
 /**
@@ -66,10 +68,10 @@ export interface ConfigPathBindingOption {
 export function previewPackageConfigPaths(
   imported: readonly ProjectDefinition[], manifest: PackageManifest, destination: string,
   existing: readonly VaultPathEntry[], configDir: string, copyRoots: readonly string[],
-  inputChoices: readonly ConfigPathChoice[] = [],
+  inputChoices: readonly ConfigPathChoice[] = [], emptySources: readonly string[] = [], readableConfigurations = false,
 ): PackageConfigPathPreview {
   const choices = captureConfigPathChoices(inputChoices);
-  const files = planPackageFiles(manifest, destination, existing, configDir, copyRoots);
+  const files = planPackageFiles(manifest, destination, existing, configDir, copyRoots, emptySources, readableConfigurations);
   const explicit = createConfigPathBindings(files, existing, configDir, copyRoots, choices);
   if (imported.length !== manifest.projects.length) throw projectFileError("configuration project coverage mismatch");
   let inputBytes = 0, outputBytes = 0, work = 0, records = 0, comparisons = 0;
@@ -102,7 +104,7 @@ export function previewPackageConfigPaths(
   const issue = (id: string, location: Location, code: ConfigPathIssue["code"], source?: string) => {
     record(); issues.push(Object.freeze({ projectId: id, location: Object.freeze([...location]), code, ...(source !== undefined ? { source } : {}) }));
   };
-  const mapPath = (value: unknown, id: string, location: Location, kind: "file" | "folder", purpose: ConfigPathBindingOption["purpose"], context = "", emptyFallback?: boolean) => {
+  const mapPath = (value: unknown, id: string, location: Location, kind: "file" | "folder", purpose: ConfigPathBindingOption["purpose"], context = "", emptyFallback?: boolean, withinFolder?: string) => {
     visit();
     if (typeof value !== "string" || value.length > 240 || (kind === "file" && !value)) { issue(id, location, "invalid-shape"); return; }
     let defaultTarget: string | undefined;
@@ -110,14 +112,20 @@ export function previewPackageConfigPaths(
       try { defaultTarget = kind === "file" ? files.fileDestination(value) : files.folderDestination(value === "/" ? "" : value); }
       catch { /* A missing automatic binding remains an explicit user choice. */ }
     }
+    const withinScope = (path: string) => !withinFolder || path === withinFolder || path.startsWith(withinFolder + "/");
+    if (withinFolder && (!defaultTarget || !withinScope(defaultTarget))) defaultTarget = withinFolder;
     const defaultMode = defaultTarget !== undefined ? "selected" : emptyFallback ? "inherited" : "missing";
     const selected = explicit.resolve(id, location, value, kind);
-    const target = selected.status === "chosen" ? selected.target.path : selected.status === "invalid" ? undefined : defaultTarget;
-    const mode = selected.status === "chosen" ? "explicit" : selected.status === "invalid" ? "invalid" : defaultMode;
+    const omitted = selected.status === "omitted" && purpose === "template" && !defaultTarget;
+    const invalid = selected.status === "invalid" || selected.status === "omitted" && !omitted || selected.status === "chosen" && !withinScope(selected.target.path);
+    const target = invalid || omitted ? undefined : selected.status === "chosen" ? selected.target.path : defaultTarget;
+    const mode = invalid ? "invalid" : omitted ? "omitted" : selected.status === "chosen" ? "explicit" : defaultMode;
     if (bindings.length >= PACKAGE_LIMITS.dependencies) throw projectFileError("too many configuration path decisions");
     bindings.push(Object.freeze({ projectId: id, location: Object.freeze([...location]), source: value, kind, purpose, context: context.slice(0, 160), mode, defaultMode,
-      ...(defaultTarget !== undefined ? { defaultTarget } : {}), ...(target !== undefined ? { target, origin: selected.status === "chosen" ? selected.target.origin : "planned" as const } : {}) }));
-    if (selected.status === "invalid") { issue(id, location, "invalid-binding", value); return; }
+      ...(defaultTarget !== undefined ? { defaultTarget } : {}), ...(target !== undefined ? { target, origin: selected.status === "chosen" ? selected.target.origin : "planned" as const } : {}),
+      ...(withinFolder ? { withinFolder } : {}) }));
+    if (invalid) { issue(id, location, "invalid-binding", value); return; }
+    if (omitted) { record(); changes.push(Object.freeze({ projectId: id, location: Object.freeze([...location]), source: value, destination: "" })); return null; }
     if (target === undefined) {
       if (emptyFallback === undefined) issue(id, location, kind === "file" ? "unbound-file" : "unbound-folder", value);
       return;
@@ -127,10 +135,11 @@ export function previewPackageConfigPaths(
   };
   const bind = (object: ObjectValue, key: string, id: string, at: Location, kind: "file" | "folder", purpose: ConfigPathBindingOption["purpose"], context = "") => {
     const target = mapPath(object[key], id, [...at, key], kind, purpose, context);
-    if (target !== undefined) object[key] = target;
+    if (typeof target !== "string") return;
+    object[key] = target;
     return target;
   };
-  const scope = (id: string, at: Location, kind: ConfigPathScope["kind"], value: string, candidates: number | null, context: string, flags: { recursive?: boolean; hierarchy?: boolean } = {}) => {
+  const scope = (id: string, at: Location, kind: ConfigPathScope["kind"], value: string, candidates: number | null, context: string, flags: { recursive?: boolean; hierarchy?: boolean; importFolder?: string } = {}) => {
     record(); scopes.push(Object.freeze({ projectId: id, location: Object.freeze([...at]), kind, value, existingCandidates: candidates, context: context.slice(0, 160), ...flags }));
     issue(id, at, "scope-choice-required", value);
   };
@@ -150,7 +159,22 @@ export function previewPackageConfigPaths(
     };
     const tag = (cfg: ObjectValue, location: Location) => {
       if (typeof cfg['tag'] !== "string" || typeof cfg['hierarchy'] !== "boolean") issue(id, location, "invalid-shape");
-      if (typeof cfg['tag'] === "string") scope(id, location, "tag", cfg['tag'], null, context, typeof cfg['hierarchy'] === "boolean" ? { hierarchy: cfg['hierarchy'] } : {});
+      const hierarchy = typeof cfg['hierarchy'] === "boolean" ? cfg['hierarchy'] : undefined;
+      let importFolder: string | undefined;
+      if (readableConfigurations && id === manifest.rootProjectId) {
+        const previous = typeof cfg['folder'] === "string" ? cfg['folder'] : "";
+        importFolder = files.root;
+        if (previous) {
+          try { importFolder = files.folderDestination(previous); } catch { /* Without matching payload, start at the new import root. */ }
+        }
+        if (countCandidates(importFolder, true) !== 0) issue(id, location, "tag-destination-not-empty", importFolder);
+        cfg['folder'] = importFolder;
+        record(); changes.push(Object.freeze({ projectId: id, location: Object.freeze([...location, "folder"]), source: previous, destination: importFolder }));
+      } else if (typeof cfg['folder'] === "string" && cfg['folder']) {
+        importFolder = bind(cfg, "folder", id, location, "folder", "source-folder", context);
+      }
+      if (typeof cfg['tag'] === "string") scope(id, location, "tag", cfg['tag'], importFolder ? countCandidates(importFolder, true) : null, context,
+        { ...(hierarchy !== undefined ? { hierarchy } : {}), ...(importFolder ? { importFolder } : {}) });
       return false;
     };
     if (kind === "folder") return folder(config, [...at, "config"]);
@@ -179,7 +203,7 @@ export function previewPackageConfigPaths(
     if (kind !== "board" && kind !== "gallery" || !jsonObject(config)) return;
     const mapRecord = (value: unknown, location: Location) => {
       if (!native) { issue(id, location, "unsupported-config"); return; }
-      return mapPath(value, id, location, "file", "record");
+      return mapPath(value, id, location, "file", "record") ?? undefined;
     };
     const frames = config['cardFramesByRecord'];
     if (jsonObject(frames)) {
@@ -203,20 +227,34 @@ export function previewPackageConfigPaths(
     for (const key of ["templates", "excludedNotes"]) {
       const list = value[key];
       if (!Array.isArray(list)) { issue(id, [key], "invalid-shape"); continue; }
+      const omitted = new Set<number>();
       list.forEach((path: unknown, index: number) => {
-        const target = mapPath(path, id, [key, index], "file", key === "templates" ? "template" : "excluded-note"); if (target !== undefined) list[index] = target;
+        if (key === "excludedNotes" && readableConfigurations && id === manifest.rootProjectId && typeof path === "string" && path &&
+            !files.files.some(file => file.source === path) && !choices.some(choice => choice.projectId === id && choice.location[0] === key && choice.location[1] === index)) {
+          omitted.add(index);
+          record(); changes.push(Object.freeze({ projectId: id, location: Object.freeze([key, index]), source: path, destination: "" }));
+          return;
+        }
+        const target = mapPath(path, id, [key, index], "file", key === "templates" ? "template" : "excluded-note");
+        if (target === null) omitted.add(index);
+        else if (target !== undefined) list[index] = target;
       });
+      if (omitted.size) value[key] = list.filter((_, index) => !omitted.has(index));
     }
     const folderFallback = source(project.dataSource, id, ["dataSource"]);
     if (project.additionalSources !== undefined) {
       if (!Array.isArray(project.additionalSources)) issue(id, ["additionalSources"], "invalid-shape");
       else project.additionalSources.forEach((item, index) => source(item, id, ["additionalSources", index]));
     }
+    const tagFolder = readableConfigurations && id === manifest.rootProjectId ? scopes.find(scope => scope.projectId === id && scope.kind === "tag" && scope.location[0] === "dataSource")?.importFolder : undefined;
     if (typeof value['newNotesFolder'] !== "string") issue(id, ["newNotesFolder"], "invalid-shape");
-    else if (value['newNotesFolder']) bind(value, "newNotesFolder", id, [], "folder", "creation-folder");
+    else if (tagFolder) {
+      const target = mapPath(value['newNotesFolder'], id, ["newNotesFolder"], "folder", "creation-folder", "", undefined, tagFolder);
+      if (typeof target === "string") value['newNotesFolder'] = target;
+    } else if (value['newNotesFolder']) bind(value, "newNotesFolder", id, [], "folder", "creation-folder");
     else {
       const target = mapPath("", id, ["newNotesFolder"], "folder", "creation-folder", "", folderFallback);
-      if (target !== undefined) value['newNotesFolder'] = target;
+      if (typeof target === "string") value['newNotesFolder'] = target;
       else if (!folderFallback) issue(id, ["newNotesFolder"], "creation-folder-choice-required", "");
     }
     project.views.forEach((view, vi) => {

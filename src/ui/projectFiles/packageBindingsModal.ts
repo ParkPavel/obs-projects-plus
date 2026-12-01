@@ -1,5 +1,5 @@
 import { Setting, type App } from "obsidian";
-import { ProjectTransferModal as Modal, ProjectTransferSuggestModal as FuzzySuggestModal } from "./transferModal";
+import { createTransferLayout, ProjectTransferModal as Modal, ProjectTransferSuggestModal as FuzzySuggestModal } from "./transferModal";
 import { get } from "svelte/store";
 import { i18n } from "src/lib/stores/i18n";
 import { configPathChoiceKey, type ConfigBindingTarget, type ConfigPathChoice } from "src/lib/projectFiles/packagePathBindings";
@@ -28,11 +28,14 @@ export class ProjectPackageBindingsModal extends Modal {
     this.alive = true;
     const t = (key: string) => get(i18n).t("package-inspect." + key);
     this.setTitle(t("binding-title"));
-    this.contentEl.createEl("p", { text: t("binding-description") });
-    const rows = this.contentEl.createDiv();
-    const nav = new Setting(this.contentEl);
+    const { body, actions } = createTransferLayout(this.contentEl);
+    body.createEl("p", { text: t("binding-description") });
+    const rows = body.createDiv();
+    const pagination = body.createDiv();
+    const nav = new Setting(pagination);
     let previous: import("obsidian").ButtonComponent, next: import("obsidian").ButtonComponent;
     const options = this.preview.configuration.bindings, pageSize = 12, pages = Math.max(1, Math.ceil(options.length / pageSize));
+    pagination.hidden = pages <= 1;
     const targetsByKind = { file: this.preview.configuration.targets.filter(target => target.kind === "file"), folder: this.preview.configuration.targets.filter(target => target.kind === "folder") };
     const checkedChoices = new Map(this.preview.configuration.choices.map(choice => [configPathChoiceKey(choice.projectId, choice.location), JSON.stringify(choice)]));
     const names = new Map(this.preview.configuration.projects.map(item => [item.project.id, item.project.name + (item.archived ? " · " + get(i18n).t("project-files.archived") : "")]));
@@ -55,16 +58,19 @@ export class ProjectPackageBindingsModal extends Modal {
       rows.empty(); let focus: HTMLButtonElement | undefined;
       for (const option of options.slice(this.page * pageSize, (this.page + 1) * pageSize)) {
         const key = configPathChoiceKey(option.projectId, option.location), choice = this.choices.get(key);
-        const checked = choice && option.mode === "explicit" && choice.target === option.target && choice.origin === option.origin;
+        const checked = choice && (option.mode === "explicit" && choice.target === option.target && choice.origin === option.origin ||
+          option.mode === "unchanged" && choice.origin === "unchanged" || option.mode === "omitted" && choice.origin === "omit-template");
         const invalid = choice && option.mode === "invalid" && checkedChoices.get(key) === JSON.stringify(choice);
-        const target = choice?.target ?? option.defaultTarget ?? "—";
+        const target = choice?.origin === "unchanged" ? t("binding-unchanged") :
+          choice?.origin === "omit-template" ? t("wizard-unset") : choice?.target ?? option.defaultTarget ?? "—";
         const status = choice ? t(invalid ? "binding-invalid" : checked ? "binding-verified" : "binding-pending") : t("binding-mode-" + option.defaultMode);
         const row = new Setting(rows).setName(t("binding-purpose-" + option.purpose)).setDesc(fragment([
           [names.get(option.projectId) ?? "", option.context].filter(Boolean).join(" · "), `${option.source || "—"} → ${target}`, status,
         ]));
         row.addButton(button => {
           if (key === focusKey) focus = button.buttonEl;
-          const targets = targetsByKind[option.kind];
+          const folder = option.withinFolder;
+          const targets = folder ? targetsByKind[option.kind].filter(target => target.path === folder || target.path.startsWith(folder + "/")) : targetsByKind[option.kind];
           button.setButtonText(t("binding-choose-" + option.kind)).setDisabled(!targets.length).onClick(() => {
             if (!this.alive) return;
             this.picker?.close();
@@ -76,6 +82,13 @@ export class ProjectPackageBindingsModal extends Modal {
             this.picker.open();
           });
         }).addButton(button => button.setButtonText(t("binding-default")).setDisabled(!choice).onClick(() => { this.choices.delete(key); render(key); }));
+        if (option.purpose === "template" && option.defaultMode === "missing") row.addButton(button => {
+          button.setButtonText(t("binding-omit-template")).setDisabled(choice?.origin === "omit-template").onClick(() => {
+            if (!this.alive) return;
+            this.choices.set(key, { projectId: option.projectId, location: option.location, root: this.preview.root, source: option.source, kind: "file", target: "", origin: "omit-template" });
+            render(key);
+          });
+        });
       }
       nav.setName(get(i18n).t("package-inspect.binding-page", { page: this.page + 1, pages }));
       previous.setDisabled(this.page === 0); next.setDisabled(this.page + 1 >= pages);
@@ -83,8 +96,17 @@ export class ProjectPackageBindingsModal extends Modal {
     };
     nav.addButton(button => { previous = button; button.setButtonText(t("binding-previous")).onClick(() => { if (this.page > 0) { this.page--; render(); } }); });
     nav.addButton(button => { next = button; button.setButtonText(t("binding-next")).onClick(() => { if (this.page + 1 < pages) { this.page++; render(); } }); });
-    new Setting(this.contentEl).addButton(button => button.setButtonText(t("binding-reset-all")).onClick(() => { this.choices.clear(); render(); }))
-      .addButton(button => button.setButtonText(t("binding-recheck")).setCta().onClick(() => {
+    const externalLinks = options.filter(option => option.purpose === "note-link" && option.defaultMode === "missing" && option.source.length <= 1024);
+    if (externalLinks.length) new Setting(body).setDesc(t("binding-keep-links-description"))
+      .addButton(button => button.setButtonText(t("binding-keep-links")).onClick(() => {
+        for (const option of externalLinks) {
+          const key = configPathChoiceKey(option.projectId, option.location);
+          if (!this.choices.has(key)) this.choices.set(key, { projectId: option.projectId, location: option.location, root: this.preview.root, source: option.source, kind: "file", target: "", origin: "unchanged" });
+        }
+        render();
+      }));
+    new Setting(body).addButton(button => button.setButtonText(t("binding-reset-all")).onClick(() => { this.choices.clear(); render(); }));
+    new Setting(actions).addButton(button => button.setButtonText(t("binding-recheck")).setCta().onClick(() => {
         if (!this.alive) return;
         const choices = Object.freeze([...this.choices.values()]); this.close(); this.submit(choices);
       }));

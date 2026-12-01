@@ -422,6 +422,7 @@ describe("R0.33 — the tree", () => {
       "ui/projectFiles/packageInspectModal.ts",
       "ui/projectFiles/packageModal.ts",
       "ui/projectFiles/packageScopesModal.ts",
+      "ui/projectFiles/projectManagementModal.ts",
       "ui/projectFiles/transferModal.ts",
       "ui/views/VisualizerPane/RelationPickerModal.ts",
     ]);

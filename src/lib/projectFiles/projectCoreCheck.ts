@@ -199,8 +199,9 @@ export function checkProjectCoreJson(text: string): ProjectCoreCheck {
       required(data, "path", location, "string"); required(data, "recursive", location, "boolean");
     };
     const tag = (input: unknown, location: Location, native = false) => {
-      const data = object(input, location, native ? ["kind", "tag", "hierarchy"] : ["tag", "hierarchy"]); if (!data) return;
+      const data = object(input, location, native ? ["kind", "tag", "hierarchy", "folder"] : ["tag", "hierarchy", "folder"]); if (!data) return;
       required(data, "tag", location, "string"); required(data, "hierarchy", location, "boolean");
+      optional(data, "folder", location, "string");
     };
     const ca = [...at, "config"];
     if (kind === "folder") folder(cfg['config'], ca);

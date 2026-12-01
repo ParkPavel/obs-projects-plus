@@ -57,7 +57,7 @@ export class ProjectsSettingTab extends PluginSettingTab {
       onImport: () => owner === this.displayRevision ? this.plugin.projectFiles?.openInspector() : undefined,
       onCopies: () => { if (owner === this.displayRevision) this.plugin.projectFiles?.open(); },
       onShare: (id: string) => owner === this.displayRevision ? this.plugin.projectFiles?.openPackages(id) : undefined,
-      onConfiguration: (mode: "draft" | "restore") => owner === this.displayRevision ? this.plugin.projectFiles?.openConfiguration(mode) : undefined,
+      onConfiguration: (mode: "draft" | "restore", id: string) => owner === this.displayRevision ? this.plugin.projectFiles?.openConfiguration(mode, id) : undefined,
       onOpen: (id: string) => {
         if (owner !== this.displayRevision || !get(settings).projects.some(project => project.id === id)) return false;
         this.plugin.activateView(id);

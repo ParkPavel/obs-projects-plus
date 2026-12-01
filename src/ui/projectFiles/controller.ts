@@ -32,7 +32,7 @@ export class ProjectFilesController {
   private initializeRoot: string | undefined;
   private closePackageModal(): void { const modal = this.packageModal; delete this.packageModal; modal?.close(); }
 
-  constructor(private readonly host: Plugin, private readonly flush: () => Promise<void>, private readonly confirmed: () => string | null, private readonly primary?: InstallationPrimary) {
+  constructor(private readonly host: Plugin, private readonly flush: (explicit?: boolean) => Promise<void>, private readonly confirmed: () => string | null, private readonly primary?: InstallationPrimary, private readonly openProject?: (id: string) => void) {
     host.addCommand({ id: "project-files", name: get(i18n).t("project-files.title"), callback: () => this.open() });
     host.addCommand({ id: "project-package", name: get(i18n).t("project-package.title"), callback: () => { void this.openPackages(); } });
     host.addCommand({ id: "project-package-inspect", name: get(i18n).t("package-inspect.title"), callback: () => { void this.openInspector(); } });
@@ -50,12 +50,11 @@ export class ProjectFilesController {
   }
 
   async openPackages(projectId?: string): Promise<void> {
-    if (!get(settings).preferences.projectFiles) { this.open(); return; }
     const [{ ProjectPackageModal }, { ProjectPackageService }] = await Promise.all([import("./packageModal"), import("./packageService")]);
     if (!this.alive) return;
     this.modal?.close();
     this.closePackageModal();
-    this.packageModal = new ProjectPackageModal(this.host.app, new ProjectPackageService(this.host, this.flush, this.confirmed, () => this.alive, this.primary), projectId);
+    this.packageModal = new ProjectPackageModal(this.host.app, new ProjectPackageService(this.host, () => this.flush(true), this.confirmed, () => this.alive, this.primary), projectId);
     this.packageModal.open();
   }
 
@@ -63,21 +62,40 @@ export class ProjectFilesController {
     const [{ ProjectPackageInspectModal }, { ProjectPackageService }] = await Promise.all([import("./packageInspectModal"), import("./packageService")]);
     if (!this.alive) return;
     this.modal?.close(); this.closePackageModal();
-    const modal = new ProjectPackageInspectModal(this.host.app, new ProjectPackageService(this.host, this.flush, this.confirmed, () => this.alive, this.primary), () => {
+    const modal = new ProjectPackageInspectModal(this.host.app, new ProjectPackageService(this.host, () => this.flush(true), this.confirmed, () => this.alive, this.primary), () => {
       if (this.packageModal !== modal) return;
       delete this.packageModal;
       if (this.alive) afterClose?.();
+    }, this.openProject);
+    this.packageModal = modal;
+    modal.open();
+  }
+
+  async openManagement(create: () => void): Promise<void> {
+    const { ProjectManagementModal } = await import("./projectManagementModal");
+    if (!this.alive) return;
+    this.modal?.close(); this.closePackageModal();
+    const modal = new ProjectManagementModal(this.host.app, {
+      onCreate: () => { this.closePackageModal(); create(); },
+      onImport: () => this.openInspector(),
+      onCopies: () => this.open(),
+      onShare: id => this.openPackages(id),
+      onConfiguration: (mode, id) => this.openConfiguration(mode, id),
+      onOpen: id => {
+        if (!this.openProject || !get(settings).projects.some(project => project.id === id)) return false;
+        this.closePackageModal(); this.openProject(id); return true;
+      },
     });
     this.packageModal = modal;
     modal.open();
   }
 
-  async openConfiguration(mode: import("./configurationService").ConfigurationApplyMode): Promise<void> {
+  async openConfiguration(mode: import("./configurationService").ConfigurationApplyMode, projectId?: string): Promise<void> {
     if (!this.primary) return;
     const [{ ProjectConfigurationService }, { ProjectConfigurationModal }] = await Promise.all([import("./configurationService"), import("./configurationModal")]);
     if (!this.alive) return;
     this.modal?.close(); this.closePackageModal();
-    this.packageModal = new ProjectConfigurationModal(this.host.app, new ProjectConfigurationService(this.host, this.primary, () => this.alive), mode);
+    this.packageModal = new ProjectConfigurationModal(this.host.app, new ProjectConfigurationService(this.host, this.primary, () => this.alive), mode, projectId);
     this.packageModal.open();
   }
 
@@ -137,7 +155,7 @@ export class ProjectFilesController {
   }
 
   private async copy(manual: boolean): Promise<MirrorReceipt> {
-    await this.flush();
+    await this.flush(manual);
     const path = settingsFilePath(this.host.manifest.dir);
     if (!path || !this.alive) throw projectFileError("settings unavailable");
     const raw: unknown = JSON.parse(await this.host.app.vault.adapter.read(path));

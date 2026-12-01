@@ -1,6 +1,7 @@
 import { Zip, ZipPassThrough, unzipSync } from "fflate";
 import { projectFileError } from "./document";
 import { binaryDigest, PACKAGE_LIMITS, type PreparedProjectPackage } from "./package";
+import { yieldPackageWork } from "./packageYield";
 
 /** Stored ZIP keeps per-file work bounded and avoids worker/CSP assumptions on mobile. */
 export async function createProjectZip(prepared: PreparedProjectPackage, check: () => void = () => {}): Promise<Uint8Array> {
@@ -32,7 +33,7 @@ export async function createProjectZip(prepared: PreparedProjectPackage, check: 
       zip.add(file);
       for (let at = 0; at < bytes.length; at += 65536) { check(); file.push(bytes.subarray(at, at + 65536), false); }
       file.push(new Uint8Array(), true);
-      await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+      await yieldPackageWork();
     }
     check(); zip.end();
     if (!finished) throw projectFileError("incomplete ZIP creation");

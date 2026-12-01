@@ -163,6 +163,16 @@ describe("TagDataSource.includes", () => {
     expect(ds.includes("note.md")).toBe(false);
   });
 
+  it("matches descendants but excludes tags with a coincidental prefix", async () => {
+    const fs = await createFSWithFiles({
+      "child.md": "---\ntags: work/child\n---\n",
+      "separate.md": "---\ntags: workshop\n---\n",
+    });
+    const source = new TagDataSource(fs, makeTagProject("#work", true), defaultPrefs);
+    expect(source.includes("child.md")).toBe(true);
+    expect(source.includes("separate.md")).toBe(false);
+  });
+
   it("matches exact tag in hierarchy mode", async () => {
     const fs = await createFSWithFiles({
       "note.md": "---\ntags: project\n---\nContent",

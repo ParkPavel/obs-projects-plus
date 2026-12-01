@@ -326,6 +326,7 @@ export type TagDataSource = DataSourceIdentity & {
   readonly config: {
     readonly tag: string;
     readonly hierarchy: boolean;
+    readonly folder?: string;
   };
 };
 
@@ -372,6 +373,7 @@ export type NativeQueryDataSource = DataSourceIdentity & {
           readonly kind: "tag";
           readonly tag: string;
           readonly hierarchy: boolean;
+          readonly folder?: string;
         };
     readonly where?: FilterDefinition;
     readonly limit?: number;

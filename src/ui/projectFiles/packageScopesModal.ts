@@ -1,5 +1,5 @@
 import { Setting, type App } from "obsidian";
-import { ProjectTransferModal as Modal } from "./transferModal";
+import { createTransferLayout, ProjectTransferModal as Modal } from "./transferModal";
 import { get } from "svelte/store";
 import { i18n } from "src/lib/stores/i18n";
 import { configPathChoiceKey } from "src/lib/projectFiles/packagePathBindings";
@@ -18,9 +18,12 @@ export class ProjectPackageScopesModal extends Modal {
   onOpen(): void {
     this.alive = true;
     const t = (key: string) => get(i18n).t("package-inspect." + key);
-    this.setTitle(t("scope-title")); this.contentEl.createEl("p", { text: t("scope-description") });
-    const rows = this.contentEl.createDiv(), nav = new Setting(this.contentEl), options = this.preview.scopeReview.rows;
+    this.setTitle(t("scope-title"));
+    const { body, actions } = createTransferLayout(this.contentEl);
+    body.createEl("p", { text: t("scope-description") });
+    const rows = body.createDiv(), pagination = body.createDiv(), nav = new Setting(pagination), options = this.preview.scopeReview.rows;
     const pageSize = 12, pages = Math.max(1, Math.ceil(options.length / pageSize));
+    pagination.hidden = pages <= 1;
     const names = new Map(this.preview.configuration.projects.map(item => [item.project.id, item.project.name + (item.archived ? " · " + get(i18n).t("project-files.archived") : "")]));
     const fragment = (values: readonly { text: string; limit: number }[]) => {
       const document = rows.ownerDocument, view = document.win as Window & typeof window, result = view.createFragment();
@@ -53,6 +56,7 @@ export class ProjectPackageScopesModal extends Modal {
           { text: option.value || (option.kind === "folder" ? "/" : "—"), limit: MAX_SCOPE_RULE_DISPLAY },
           ...(option.recursive !== undefined ? [{ text: t(option.recursive ? "scope-recursive" : "scope-direct"), limit: 160 }] : []),
           ...(option.hierarchy !== undefined ? [{ text: t(option.hierarchy ? "scope-hierarchy" : "scope-exact-tag"), limit: 160 }] : []),
+          ...(option.kind === "tag" ? [{ text: option.importFolder ? get(i18n).t("package-inspect.scope-tag-folder", { folder: option.importFolder }) : t("scope-tag-whole-vault"), limit: 320 }] : []),
           { text: get(i18n).t("package-inspect.scope-candidates", { value: option.existingCandidates ?? t("config-uncounted") }), limit: 160 },
           { text: t(option.status === "blocked" ? "scope-blocked-" + option.blockedReason : selected ? option.status === "confirmed" ? "scope-confirmed" : "scope-pending-check" : this.choices.has(key) && option.status === "invalid" ? "scope-invalid" : "scope-unconfirmed"), limit: 240 },
         ]));
@@ -70,8 +74,8 @@ export class ProjectPackageScopesModal extends Modal {
     };
     nav.addButton(button => { previous = button; button.setButtonText(t("binding-previous")).onClick(() => { if (this.page > 0) { this.page--; render(); } }); });
     nav.addButton(button => { next = button; button.setButtonText(t("binding-next")).onClick(() => { if (this.page + 1 < pages) { this.page++; render(); } }); });
-    new Setting(this.contentEl).addButton(button => button.setButtonText(t("binding-reset-all")).onClick(() => { if (this.alive) { this.choices.clear(); render(); } }))
-      .addButton(button => button.setButtonText(t("binding-recheck")).setCta().onClick(() => {
+    new Setting(body).addButton(button => button.setButtonText(t("binding-reset-all")).onClick(() => { if (this.alive) { this.choices.clear(); render(); } }));
+    new Setting(actions).addButton(button => button.setButtonText(t("binding-recheck")).setCta().onClick(() => {
         if (!this.alive) return;
         const choices = Object.freeze([...this.choices.values()]); this.close(); this.submit(choices);
       }));

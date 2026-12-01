@@ -460,6 +460,8 @@ export function createDataRecord(
 
   if (project.dataSource.kind === "folder") {
     path = project.dataSource.config.path;
+  } else if (project.dataSource.kind === "tag") {
+    path = project.dataSource.config.folder ?? "";
   }
 
   if (
@@ -467,6 +469,8 @@ export function createDataRecord(
     project.dataSource.config.from.kind === "folder"
   ) {
     path = project.dataSource.config.from.path;
+  } else if (project.dataSource.kind === "native-query" && project.dataSource.config.from.kind === "tag") {
+    path = project.dataSource.config.from.folder ?? "";
   }
 
   if (project.newNotesFolder) {

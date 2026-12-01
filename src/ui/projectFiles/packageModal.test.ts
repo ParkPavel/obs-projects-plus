@@ -1,4 +1,5 @@
 import { get } from "svelte/store";
+import { PackageSelectionError } from "src/lib/projectFiles/packagePolicy";
 type App = import("obsidian").App;
 type Service = import("./packageService").ProjectPackageService;
 type Prepared = import("src/lib/projectFiles/package").PreparedProjectPackage;
@@ -20,10 +21,28 @@ jest.mock("obsidian", () => {
     controlEl = document.createElement("div");
     constructor(target: HTMLElement) { target.append(this.controlEl); }
     setName(value: string) { this.controlEl.dataset['name'] = value; return this; }
-    setDesc(value: string) { this.controlEl.createEl("p", { text: value }); return this; }
+    private descEl?: HTMLElement;
+    setDesc(value: string) {
+      this.descEl ??= this.controlEl.createEl("p");
+      this.descEl.textContent = value;
+      return this;
+    }
     addButton(callback: (control: unknown) => void) {
       const button = document.createElement("button"); this.controlEl.append(button);
-      const control = { setButtonText(value: string) { button.textContent = value; return control; }, setCta() { return control; }, setDisabled(value: boolean) { button.disabled = value; return control; }, onClick(fn: () => void) { button.addEventListener("click", fn); return control; } };
+      const control = { buttonEl: button, setButtonText(value: string) { button.textContent = value; return control; }, setCta() { return control; }, setDisabled(value: boolean) { button.disabled = value; return control; }, onClick(fn: () => void) { button.addEventListener("click", fn); return control; } };
+      callback(control); return this;
+    }
+    addToggle(callback: (control: unknown) => void) {
+      const toggleEl = this.controlEl.createEl("button", { attr: { role: "switch", "aria-checked": "false" } });
+      const control = {
+        toggleEl,
+        setValue(value: boolean) { toggleEl.setAttribute("aria-checked", String(value)); return control; },
+        setDisabled(value: boolean) { toggleEl.disabled = value; return control; },
+        onChange(handler: (value: boolean) => void) {
+          toggleEl.onclick = () => { const value = toggleEl.getAttribute("aria-checked") !== "true"; control.setValue(value); handler(value); };
+          return control;
+        },
+      };
       callback(control); return this;
     }
   }
@@ -48,6 +67,37 @@ beforeEach(() => {
   modal.open();
 });
 afterEach(() => { modal.close(); document.body.replaceChildren(); });
+
+test("the selection explanation follows the mode and settings-only hides an empty file list", async () => {
+  const mode = modal.contentEl.querySelector<HTMLSelectElement>('select[aria-label="project-package.selection-mode"]')!;
+  const description = () => mode.parentElement!.textContent;
+  expect(description()).toContain("project-package.manual-description");
+  mode.value = "project-files";
+  mode.dispatchEvent(new Event("change"));
+  expect(description()).toContain("project-package.project-files-description");
+  expect(description()).not.toContain("project-package.manual-description");
+  mode.value = "settings-only";
+  mode.dispatchEvent(new Event("change"));
+  button("preview").click();
+  await settle();
+  expect(description()).toContain("project-package.settings-only-description");
+  expect(description()).not.toContain("project-package.project-files-description");
+  expect(modal.contentEl.textContent).not.toContain("project-package.show-selection");
+});
+
+test("attachment toggle is scoped to automatic export and resets when switching projects", async () => {
+  const [project, mode] = Array.from(modal.contentEl.querySelectorAll("select"));
+  const toggle = modal.contentEl.querySelector<HTMLButtonElement>('[role="switch"]')!;
+  expect(toggle.closest("[hidden]")).not.toBeNull();
+  mode!.value = "project-files"; mode!.dispatchEvent(new Event("change"));
+  expect(toggle.closest("[hidden]")).toBeNull();
+  toggle.click();
+  button("preview").click(); await settle();
+  expect(prepare).toHaveBeenLastCalledWith("p", [], { attachments: true });
+  project!.value = "q"; project!.dispatchEvent(new Event("change"));
+  button("preview").click(); await settle();
+  expect(prepare).toHaveBeenLastCalledWith("q", [], { attachments: false });
+});
 
 test("saving prepares Share but never sends automatically; only the direct Share click hands off bytes", async () => {
   const share = jest.fn(async () => "shared"); prepareShare.mockResolvedValueOnce({ available: () => true, share });
@@ -82,15 +132,29 @@ test("a project removed before opening is not silently replaced with another", (
 
 test("saving requires explicit preview; selected files and missing dependencies are visible", async () => {
   expect(button("save").disabled).toBe(true);
+  expect(button("save").hidden).toBe(true);
+  expect(button("preview").hidden).toBe(false);
   button("add-file").click(); lastPicker().onChooseItem({ path: "Notes/Visit.md" });
   expect(modal.contentEl.textContent).toContain("project-package.remove");
   button("preview").click(); await settle();
   expect(prepare).toHaveBeenCalledWith("p", ["Notes/Visit.md"]);
   expect(modal.contentEl.textContent).toContain("missing");
   expect(button("save").disabled).toBe(false);
+  expect(button("save").hidden).toBe(false);
+  expect(button("preview").hidden).toBe(true);
   button("save").click(); await settle();
   expect(save).toHaveBeenCalledWith(capture);
   expect(modal.contentEl.textContent).toContain("project-package.saved");
+});
+
+test("unconfirmed settings are reported as a settings issue during automatic export", async () => {
+  prepare.mockRejectedValueOnce(new PackageSelectionError("settings-unconfirmed", "settings not confirmed on disk"));
+  const mode = Array.from(modal.contentEl.querySelectorAll("select"))[1]!;
+  mode.value = "project-files"; mode.dispatchEvent(new Event("change"));
+  button("preview").click(); await settle();
+  expect(modal.contentEl.textContent).toContain("project-files.waiting");
+  expect(modal.contentEl.textContent).not.toContain("project-package.project-files-unavailable");
+  expect(button("save").hidden).toBe(true);
 });
 
 test("removing a selected file or changing project invalidates the previous preview", async () => {
@@ -112,6 +176,16 @@ test("pending work disables controls, closes cleanly and cannot publish after re
   modal.close(); expect(dispose).toHaveBeenCalled();
   finish(capture); await settle();
   expect(modal.contentEl.childElementCount).toBe(0); expect(save).not.toHaveBeenCalled();
+});
+
+test("switching projects removes manual selections and retires callbacks from the old picker", async () => {
+  button("add-file").click(); const old = lastPicker(); old.onChooseItem({ path: "Private.md" });
+  const project = modal.contentEl.querySelector("select")!;
+  project.value = "q"; project.dispatchEvent(new Event("change"));
+  old.onChooseItem({ path: "Late.md" });
+  button("preview").click(); await settle();
+  expect(prepare).toHaveBeenLastCalledWith("q", []);
+  expect(modal.contentEl.textContent).not.toContain("Private.md");
 });
 
 test("failed save requires a new preview and leaves the primary settings unchanged", async () => {

@@ -11,11 +11,11 @@ afterAll(() => { Object.defineProperty(window, "crypto", { value: oldCrypto, con
 const basis = "f".repeat(64);
 const p: ProjectDefinition = { ...DEFAULT_PROJECT, id: "p", name: "P", dataSource: { kind: "folder", config: { path: "Work", recursive: true } } };
 const manifest: PackageManifest = {
-  format: "obs-projects-plus/package", schemaVersion: 1, settingsVersion: 4, rootProjectId: "p", createdAt: "2026-11-15T00:00:00.000Z",
+  format: "obs-projects-plus/package", schemaVersion: 2, settingsVersion: 4, rootProjectId: "p", createdAt: "2026-11-15T00:00:00.000Z",
   projects: [{ id: "p", name: "P", path: `Projects/${"a".repeat(64)}/Project.md`, baseRevision: "b".repeat(64), archived: false }], dependencies: [],
   selection: "configuration-and-explicit-files", dependencyCoverage: "known-runtime-references", files: [
     { path: `Projects/${"a".repeat(64)}/Project.md`, role: "project", bytes: 1, sha256: "c".repeat(64) },
-    { path: "Files/Work/a.md", role: "note", sourcePath: "Work/a.md", bytes: 3, sha256: "d".repeat(64) },
+    { path: "Files/Work/a.md", role: "note", sourcePath: "Work/a.md", projectId: "p", bytes: 3, sha256: "d".repeat(64) },
   ],
 };
 const preview = (project = p) => previewPackageConfigPaths([project], manifest, "Imported", [], "AppConfig", ["Copies"]);

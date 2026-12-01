@@ -13,6 +13,7 @@ jest.mock("src/lib/stores/settings", () => {
   return { settings: Object.assign(store, { updatePreferences: jest.fn((preferences: unknown) => store.update((value: object) => ({ ...value, preferences }))) }) };
 });
 jest.mock("obsidian", () => ({
+  normalizePath: (path: string) => path,
   TFile: class { path: string; stat: { size: number; mtime: number }; constructor(path: string, stat: { size: number; mtime: number }) { this.path = path; this.stat = stat; } },
   TFolder: class { path: string; constructor(path: string) { this.path = path; } },
 }));
@@ -63,6 +64,96 @@ beforeEach(() => {
   service = new ProjectPackageService(host, flush, () => confirmed, () => true);
 });
 afterEach(() => service.dispose());
+
+test("first export uses the default visible folder without changing backup preferences", async () => {
+  persist({ ...disk, preferences: DEFAULT_SETTINGS.preferences });
+  const saved = await service.save(await service.prepare("p", ["Note.md"]));
+  expect(saved.path).toMatch(/^Projects Plus\/Packages\//);
+  expect(settings.updatePreferences).not.toHaveBeenCalled();
+});
+
+test("all project notes uses source membership, keeps exclusions and includes attachments only on request", async () => {
+  const project = { ...DEFAULT_PROJECT, id: "p", name: "Project", dataSource: { kind: "folder" as const, config: { path: "Notes", recursive: false } }, excludedNotes: ["Notes/Private.md"] };
+  persist({ ...disk, projects: [project] });
+  for (const path of ["Notes/A.md", "Notes/Private.md", "Notes/Sub/Else.md", "Attachments/Scan.png"]) {
+    const bytes = new TextEncoder().encode("Note content");
+    const file = new TFile(path, { size: bytes.length, mtime: 1 });
+    file.bytes = bytes; file.extension = path.split(".").at(-1); files.set(path, file);
+  }
+  host.app.vault.getMarkdownFiles = jest.fn(() => [...files.values()].filter(file => file.path.endsWith(".md"))) as unknown as typeof host.app.vault.getMarkdownFiles;
+  Object.defineProperty(host.app, "metadataCache", { value: {
+    getFileCache: () => ({ embeds: [{ link: "Scan.png" }] }),
+    getFirstLinkpathDest: () => files.get("Attachments/Scan.png"),
+  } });
+  const selected = async (attachments: boolean) => (await service.prepare("p", [], { attachments })).manifest.files.flatMap(file => file.sourcePath ? [file.sourcePath] : []);
+  expect(await selected(false)).toEqual(["Notes/A.md"]);
+  expect(await selected(true)).toEqual(["Attachments/Scan.png", "Notes/A.md"]);
+  expect((await service.prepare("p", [], { attachments: true })).manifest.links)
+    .toEqual([{ note: "Notes/A.md", link: "Scan.png", target: "Attachments/Scan.png" }]);
+});
+
+test("automatic tag selection refuses to silently omit notes waiting for indexing", async () => {
+  persist({ ...disk, projects: [{ ...DEFAULT_PROJECT, id: "p", name: "Project", dataSource: { kind: "tag", config: { tag: "#project", hierarchy: false } } }] });
+  host.app.vault.getMarkdownFiles = jest.fn(() => [...files.values()]) as unknown as typeof host.app.vault.getMarkdownFiles;
+  Object.defineProperty(host.app, "metadataCache", { value: { getFileCache: () => null } });
+  await expect(service.prepare("p", [], { attachments: false })).rejects.toThrow("project note metadata unavailable");
+  expect(read).not.toHaveBeenCalled();
+});
+
+test("the wizard imports settings-only sources into distinct empty folders and refuses a stale confirmation", async () => {
+  service.dispose();
+  const project = { ...DEFAULT_PROJECT, id: "p", name: "Studio", dataSource: { kind: "folder" as const, config: { path: "Cabinet", recursive: true } },
+    additionalSources: [{ kind: "folder" as const, config: { path: "Tracker", recursive: false } }] };
+  persist({ ...disk, projects: [project] });
+  const commit = jest.fn(async (expected: State, candidate: State) => {
+    if (get(settings) !== expected) return "stale" as const;
+    persist(candidate); return "confirmed" as const;
+  });
+  service = new ProjectPackageService(host, flush, () => confirmed, () => true, { read: async () => get(settings), commit });
+  const saved = await service.save(await service.prepare("p", []));
+  await service.stage(saved.path, saved.sha256, "Copies");
+  const destination = service.suggestDestination("Studio");
+  const preview = await service.previewFiles(saved.path, saved.sha256, destination, [], [], true);
+  expect(preview.sourceFolders).toEqual([`${destination}/Cabinet`, `${destination}/Tracker`]);
+  expect(preview.configuration.issues).toEqual([]);
+  expect(preview.scopeReview.rows.map(row => row.status)).toEqual(["confirmed", "confirmed"]);
+  expect(preview.configurations[0]!.destination).toBe(`${destination}/Project settings/Studio.json`);
+  expect(preview.sourceFolders.some(path => folders.has(path))).toBe(false);
+  folders.set(`${destination}/Tracker`, new TFolder(`${destination}/Tracker`));
+  await expect(service.install(saved.path, saved.sha256, destination, [], preview.scopeReview.choices, preview.confirmation)).rejects.toThrow("preview changed");
+  expect(commit).not.toHaveBeenCalled();
+  folders.delete(`${destination}/Tracker`);
+  const receipt = await service.install(saved.path, saved.sha256, destination, [], preview.scopeReview.choices, preview.confirmation);
+  expect(preview.sourceFolders.every(path => folders.has(path))).toBe(true);
+  const imported = disk.projects.find(item => item.id === receipt.openProjectId)!;
+  expect(imported.dataSource.config).toMatchObject({ path: `${destination}/Cabinet`, recursive: true });
+  expect(imported.additionalSources?.[0]?.config).toMatchObject({ path: `${destination}/Tracker`, recursive: false });
+  expect(files.has(saved.path)).toBe(true);
+});
+
+test("tag project import confirms an isolated folder and prevents existing notes from entering its scope", async () => {
+  service.dispose();
+  const project = { ...DEFAULT_PROJECT, id: "p", name: "Tagged", dataSource: { kind: "tag" as const, config: { tag: "project", hierarchy: false } } };
+  persist({ ...disk, projects: [project] });
+  const commit = jest.fn(async (expected: State, candidate: State) => {
+    if (get(settings) !== expected) return "stale" as const;
+    persist(candidate); return "confirmed" as const;
+  });
+  service = new ProjectPackageService(host, flush, () => confirmed, () => true, { read: async () => get(settings), commit });
+  const saved = await service.save(await service.prepare("p", []));
+  await service.stage(saved.path, saved.sha256, "Copies");
+  files.set("Existing/Same tag.md", new TFile("Existing/Same tag.md", { size: 1, mtime: 1 }));
+  const occupied = await service.previewFiles(saved.path, saved.sha256, "Existing", [], [], true);
+  expect(occupied.configuration.issues).toEqual(expect.arrayContaining([expect.objectContaining({ code: "tag-destination-not-empty" })]));
+  await expect(service.install(saved.path, saved.sha256, "Existing", [], [], occupied.confirmation)).rejects.toThrow("unresolved decisions");
+  const safe = await service.previewFiles(saved.path, saved.sha256, "Imported", [], [], true);
+  expect(safe.configuration.issues).toEqual([]);
+  expect(safe.scopeReview.rows[0]).toMatchObject({ kind: "tag", importFolder: "Imported", status: "confirmed" });
+  const receipt = await service.install(saved.path, saved.sha256, "Imported", [], safe.scopeReview.choices, safe.confirmation);
+  expect(disk.projects.find(item => item.id === receipt.openProjectId)).toMatchObject({
+    newNotesFolder: "Imported", dataSource: { kind: "tag", config: { tag: "project", folder: "Imported" } },
+  });
+});
 
 test("configuration-only package reaches verified visible JSON and confirmed new project through the real service", async () => {
   service.dispose();

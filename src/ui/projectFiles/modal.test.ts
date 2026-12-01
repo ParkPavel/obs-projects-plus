@@ -43,7 +43,7 @@ let modal: InstanceType<typeof ProjectFilesModal>;
 let run: jest.Mock;
 let status: import("svelte/store").Writable<import("./controller").ProjectFilesStatus>;
 const settle = async () => { await tick();await tick(); };
-const button = () => modal.contentEl.querySelector("button")!;
+const button = () => Array.from(modal.contentEl.querySelectorAll("button")).find(item => item.textContent === "project-files.sync")!;
 const input = () => modal.contentEl.querySelector("input:not([type=checkbox])") as HTMLInputElement;
 const emptyDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "empty");
 beforeAll(() => Object.defineProperty(HTMLElement.prototype, "empty", { configurable: true, value: function(this: HTMLElement) { this.replaceChildren(); } }));

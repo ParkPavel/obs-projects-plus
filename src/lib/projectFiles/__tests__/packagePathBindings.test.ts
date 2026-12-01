@@ -10,11 +10,11 @@ beforeAll(() => Object.defineProperty(window, "TextEncoder", { value: TextEncode
 afterAll(() => Object.defineProperty(window, "TextEncoder", { value: beforeEncoder, configurable: true }));
 const p: ProjectDefinition = { ...DEFAULT_PROJECT, id: "p", name: "P", templates: ["Missing/t.md"], dataSource: { kind: "folder", config: { path: "Work", recursive: true } } };
 const manifest: PackageManifest = {
-  format: "obs-projects-plus/package", schemaVersion: 1, settingsVersion: 4, rootProjectId: "p", createdAt: "2026-11-15T00:00:00.000Z",
+  format: "obs-projects-plus/package", schemaVersion: 2, settingsVersion: 4, rootProjectId: "p", createdAt: "2026-11-15T00:00:00.000Z",
   projects: [{ id: "p", name: "P", path: `Projects/${"a".repeat(64)}/Project.md`, baseRevision: "b".repeat(64), archived: false }], dependencies: [],
   selection: "configuration-and-explicit-files", dependencyCoverage: "known-runtime-references", files: [
     { path: `Projects/${"a".repeat(64)}/Project.md`, role: "project", bytes: 1, sha256: "c".repeat(64) },
-    { path: "Files/Work/a.md", role: "note", sourcePath: "Work/a.md", bytes: 3, sha256: "d".repeat(64) },
+    { path: "Files/Work/a.md", role: "note", sourcePath: "Work/a.md", projectId: "p", bytes: 3, sha256: "d".repeat(64) },
   ],
 };
 const choice = (extra: Partial<ConfigPathChoice> = {}): ConfigPathChoice => ({ projectId: "p", location: ["templates", 0], root: "Imported", source: "Missing/t.md", kind: "file", target: "Local/t.md", origin: "existing", ...extra });

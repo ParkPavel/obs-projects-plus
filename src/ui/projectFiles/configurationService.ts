@@ -66,6 +66,26 @@ export class ProjectConfigurationService {
     return configuredCopyRoots(value.preferences.projectFiles).some(root => path.startsWith(root + "/") &&
       (mode === "restore" ? /^Backups\/[a-f0-9]{64}\/[a-f0-9]{64}\.md$/.test(path.slice(root.length + 1)) : /^Projects\/[a-f0-9]{64}\/Project\.md$/.test(path.slice(root.length + 1))));
   }
+  async choices(mode: ConfigurationApplyMode, projectId?: string): Promise<{ file: TFile; name: string }[]> {
+    const value = await this.primary.read(); this.check();
+    const projects = allProjects(value);
+    const selected = projects.filter(project => projectId === undefined || project.id === projectId);
+    if (projectId !== undefined && !selected.length) return [];
+    const byKey = new Map<string, ProjectDefinition>();
+    for (const project of selected) byKey.set(await textDigest(project.id), project);
+    const byId = new Map(selected.map(project => [project.id, project]));
+    const owned = new Map(this.descriptors(value).map(item => [item.path, item.projectId]));
+    const result = [];
+    for (const file of this.host.app.vault.getFiles()) {
+      if (!this.eligible(file.path, mode, value)) continue;
+      const owner = owned.get(file.path);
+      const key = file.path.split("/").at(-2) ?? "";
+      const project = owner === undefined ? byKey.get(key) : byId.get(owner);
+      if (project) result.push({ file, name: project.name });
+    }
+    this.check();
+    return result.sort((a, b) => b.file.stat.mtime - a.file.stat.mtime);
+  }
   private async inspect(path: string, mode: ConfigurationApplyMode) {
     const value = await this.primary.read(); this.check();
     if (!this.eligible(path, mode, value)) throw projectFileError("configuration is not owned or a snapshot");
@@ -78,12 +98,13 @@ export class ProjectConfigurationService {
       if (!descriptor || descriptor.pendingWrite || !("owner" in document) || document.owner !== descriptor.owner) throw projectFileError("configuration owner mismatch or pending sync");
     } else if (mode === "draft" && !path.endsWith(`/Projects/${await textDigest(original.id)}/Project.md`)) throw projectFileError("configuration project path mismatch");
     const revision = await textDigest(JSON.stringify(original));
-    if (checkProjectCoreJson(JSON.stringify(document.project)).issues.length) throw projectFileError("configuration schema unsupported");
+    const canonicalProject = canonicalPackageProject(document.project);
+    if (checkProjectCoreJson(JSON.stringify(canonicalProject)).issues.length) throw projectFileError("configuration schema unsupported");
     if (mode === "draft" && document.baseRevision !== revision) throw projectFileError("configuration draft has a stale base");
     if (mode === "restore") {
       if (!path.endsWith(`/${await textDigest(original.id)}/${sourceHash}.md`) || document.baseRevision !== await textDigest(JSON.stringify(document.project))) throw projectFileError("snapshot changed");
     }
-    const project = { ...canonicalPackageProject(document.project), isDefault: original.isDefault,
+    const project = { ...canonicalProject, isDefault: original.isDefault,
       ...(original.uniqueIdCounter !== undefined || document.project.uniqueIdCounter !== undefined ? { uniqueIdCounter: Math.max(original.uniqueIdCounter ?? 0, document.project.uniqueIdCounter ?? 0) } : {}) };
     const candidate = replaceProject(value, project), affected = new Map<string, ProjectDefinition>();
     // Include incoming readers as well as outgoing dependencies: removing a
