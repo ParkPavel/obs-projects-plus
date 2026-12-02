@@ -1,3 +1,5 @@
+import { toNumber, toNumbers } from "src/lib/engine/numeric";
+
 export type ScanKind = "receipt" | "product";
 export type ScanValue = string | number;
 export type ScanFields = Record<string, ScanValue>;
@@ -32,14 +34,16 @@ function decodeReceipt(code: string): ScannedCode | undefined {
   const operation = query.get("n") ?? "";
   if (!date || !amount || !/^\d{16}$/.test(drive) || !/^\d{1,10}$/.test(document) ||
       !/^\d{1,10}$/.test(sign) || !/^[1-4]$/.test(operation)) return;
-  const minorUnits = Number(amount[1]) * 100 + Number((amount[2] ?? "").padEnd(2, "0"));
+  const minorUnits = toNumber(`${amount[1]}${(amount[2] ?? "").padEnd(2, "0")}`);
+  const operationNumber = toNumber(operation);
+  if (minorUnits === null || operationNumber === null) return;
   return {
     kind: "receipt",
     fields: {
       receipt_date: date,
       receipt_total: minorUnits / 100,
       receipt_currency: "RUB",
-      receipt_operation: Number(operation),
+      receipt_operation: operationNumber,
       receipt_drive: drive,
       receipt_document: document,
       receipt_sign: sign,
@@ -59,7 +63,7 @@ function decodeProduct(input: string, upce: boolean): ScannedCode | undefined {
   if (!/^(?:\d{8}|\d{12}|\d{13})$/.test(input)) return;
   if (upce && !/^[01]\d{7}$/.test(input)) return;
   const code = upce ? expandUpce(input) : input;
-  const digits = Array.from(code, Number).reverse();
+  const digits = toNumbers(Array.from(code).reverse());
   const total = digits.reduce((sum, digit, index) => sum + digit * (index % 2 ? 3 : 1), 0);
   if (total % 10 !== 0) return;
   return { kind: "product", fields: { product_gtin: code.padStart(14, "0") } };
