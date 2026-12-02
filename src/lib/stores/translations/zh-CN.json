@@ -1,6 +1,7 @@
 ﻿{
     "translation": {
         "reminders": {
+            "due-note": "提醒时间到 · {{note}}",
             "compact-agenda": "简洁日程",
             "edit": "设置提醒",
             "centre": "提醒",
@@ -40,7 +41,7 @@
             "receipt-target-mismatch": "无法添加明细。请确认笔记的财政字段与收据一致。",
             "catalogue-setting": "在线商品目录",
             "catalogue-setting-desc": "允许在此设备上手动查询 Open Food Facts。扫描器仅发送商品编码。",
-            "catalogue": "Open Food Facts",
+            "catalogue": "商品查询",
             "catalogue-disclosure": "查询时会将条码发送到 Open Food Facts。",
             "catalogue-disabled": "请在 Projects Plus 设置中启用在线商品目录。",
             "catalogue-search": "查找商品",

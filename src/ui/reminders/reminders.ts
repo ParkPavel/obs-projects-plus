@@ -83,7 +83,7 @@ class Reminders {
     for (const rule of current.deliver) {
       const file = this.app.vault.getAbstractFileByPath(rule.path);
       if (!(file instanceof TFile)) continue;
-      new Notice(`${t("due")} · ${file.basename}`);
+      new Notice(get(i18n).t("reminders.due-note", { note: file.basename }));
       if (loadAppLocal(bannerKey) === "true") this.banner();
     }
     this.dialog?.refreshCentre();

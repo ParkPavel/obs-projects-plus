@@ -1,6 +1,7 @@
 ﻿{
     "translation": {
         "reminders": {
+            "due-note": "Час нагадування · {{note}}",
             "compact-agenda": "Стислий порядок денний",
             "edit": "Нагадати",
             "centre": "Нагадування",
@@ -40,7 +41,7 @@
             "receipt-target-mismatch": "Не вдалося додати позиції. Звірте реквізити нотатки з чеком.",
             "catalogue-setting": "Онлайн-каталог продуктів",
             "catalogue-setting-desc": "Дозволяє пошук в Open Food Facts на цьому пристрої за явним запитом. Сканер надсилає лише код.",
-            "catalogue": "Open Food Facts",
+            "catalogue": "Пошук продукту",
             "catalogue-disclosure": "Під час пошуку код надсилається до Open Food Facts.",
             "catalogue-disabled": "Для пошуку ввімкніть онлайн-каталог у налаштуваннях Projects Plus.",
             "catalogue-search": "Знайти продукт",

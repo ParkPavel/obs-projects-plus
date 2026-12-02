@@ -7,10 +7,10 @@ const productText = {
 } as const;
 
 export const nutrition = {
-  product_kcal: "energy-kcal_100g",
-  product_protein: "proteins_100g",
-  product_fat: "fat_100g",
-  product_carbs: "carbohydrates_100g",
+  product_kcal: { key: "energy-kcal", unit: "kcal" },
+  product_protein: { key: "proteins", unit: "g" },
+  product_fat: { key: "fat", unit: "g" },
+  product_carbs: { key: "carbohydrates", unit: "g" },
 } as const;
 
 const offOrigin = "https://world.openfoodfacts.org";
@@ -32,7 +32,7 @@ function amount(value: unknown): number | undefined {
 
 export function productRequestUrl(barcode: string): string {
   if (!/^(?:\d{8}|\d{13})$/.test(barcode)) throw new Error("Invalid catalogue barcode");
-  const fields = ["code", "product_name", "brands", "ingredients_text", "nutriments", "nutrition_data_per"];
+  const fields = ["code", "product_name", "brands", "ingredients_text", "nutrition"];
   return `${offOrigin}/api/v3.6/product/${barcode}?fields=${fields.join(",")}`;
 }
 
@@ -48,13 +48,21 @@ export function decodeProductCatalogue(response: unknown, barcode: string, date:
     if (value !== undefined) fields[key] = value;
   }
 
-  const nutrients = object(product["nutriments"]);
-  for (const [key, property] of Object.entries(nutrition)) {
-    const value = amount(nutrients?.[property]);
-    if (value !== undefined) fields[key] = value;
+  const aggregate = object(object(product["nutrition"])?.["aggregated_set"]);
+  const per = aggregate?.["per"];
+  if ((per === "100g" || per === "100ml") && aggregate?.["preparation"] === "as_sold") {
+    const nutrients = object(aggregate["nutrients"]);
+    for (const [field, property] of Object.entries(nutrition)) {
+      const item = object(nutrients?.[property.key]);
+      if (!item || item["unit"] !== property.unit || item["modifier"] || item["source"] === "estimate") continue;
+      const value = amount(item["value"]);
+      if (value !== undefined) fields[field] = value;
+    }
+    if (Object.keys(nutrition).some(key => Object.hasOwn(fields, key))) {
+      fields["product_nutrition_unit"] = per === "100g" ? "g" : "ml";
+    }
   }
   if (!Object.keys(fields).length) return;
-  if (product["nutrition_data_per"] === "100ml") fields["product_nutrition_unit"] = "ml";
   fields["product_source"] = `${offOrigin}/product/${returnedCode}`;
   fields["product_retrieved"] = date;
   return fields;

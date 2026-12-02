@@ -1,6 +1,7 @@
 ﻿{
     "translation": {
         "reminders": {
+            "due-note": "Reminder due · {{note}}",
             "compact-agenda": "Compact agenda",
             "edit": "Set reminder",
             "centre": "Reminders",
@@ -40,7 +41,7 @@
             "receipt-target-mismatch": "Could not save the items. Check that this note has the same fiscal details as the receipt.",
             "catalogue-setting": "Online product catalogue",
             "catalogue-setting-desc": "Allows an explicit Open Food Facts search on this device. The scanner sends only the product code.",
-            "catalogue": "Open Food Facts",
+            "catalogue": "Product lookup",
             "catalogue-disclosure": "Search sends the barcode to Open Food Facts.",
             "catalogue-disabled": "Enable the online product catalogue in Projects Plus settings to search.",
             "catalogue-search": "Find product",
