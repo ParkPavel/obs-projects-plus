@@ -404,7 +404,7 @@ export default class ProjectsPlusPlugin extends Plugin {
     this.addCommand({
       id: "projects-reminders",
       name: t("reminders.centre"),
-      callback: () => openReminders(this.app),
+      callback: () => this.openReminderCentre(),
     });
 
     // ── Stage A.10 — Database schema commands ─────────────────
@@ -715,6 +715,10 @@ export default class ProjectsPlusPlugin extends Plugin {
   private addNoteScannerItem(menu: import("obsidian").Menu, file: TFile) {
     menu.addItem(item => item.setTitle(get(i18n).t("note-scanner.title")).setIcon("scan-line")
       .onClick(() => openNoteScanner(this.app, { file, isWritable: () => true })));
+  }
+
+  openReminderCentre(): void {
+    openReminders(this.app);
   }
 
   /**

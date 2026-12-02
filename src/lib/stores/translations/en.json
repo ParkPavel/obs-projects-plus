@@ -1,6 +1,15 @@
 ﻿{
     "translation": {
         "reminders": {
+            "notify-at": "Reminder time on this device · {{time}}",
+            "event-description": "This reminder follows changes to the event time.",
+            "event-source": "Event time source",
+            "lead-time": "Notify before the event",
+            "at-start": "At the start",
+            "minutes-before": "{{minutes}} min before",
+            "fixed-time": "Choose a fixed time",
+            "event-save-error": "Set an explicit event time and choose a reminder that is still in the future.",
+            "event-unavailable": "Paused · event time is missing or ambiguous",
             "due-note": "Reminder due · {{note}}",
             "compact-agenda": "Compact agenda",
             "edit": "Set reminder",

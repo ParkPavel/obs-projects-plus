@@ -1,6 +1,15 @@
 ﻿{
     "translation": {
         "reminders": {
+            "notify-at": "本设备提醒时间 · {{time}}",
+            "event-description": "提醒将随事件时间变化。",
+            "event-source": "事件时间来源",
+            "lead-time": "提前提醒",
+            "at-start": "开始时",
+            "minutes-before": "提前 {{minutes}} 分钟",
+            "fixed-time": "选择固定时间",
+            "event-save-error": "请明确事件时间并选择尚未到期的提醒。",
+            "event-unavailable": "已暂停 · 事件时间缺失或有歧义",
             "due-note": "提醒时间到 · {{note}}",
             "compact-agenda": "简洁日程",
             "edit": "设置提醒",

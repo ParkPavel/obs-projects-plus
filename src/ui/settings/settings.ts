@@ -131,6 +131,10 @@ export class ProjectsSettingTab extends PluginSettingTab {
         if (owner === this.displayRevision) setProductCatalogueAllowed(allowed);
       }));
 
+    new Setting(containerEl).setName(t("reminders.centre"))
+      .addButton(button => button.setButtonText(t("reminders.centre"))
+        .onClick(() => this.plugin.openReminderCentre()));
+
     new Setting(containerEl)
       .setName(get(i18n).t("settings.front-matter.heading"))
       .setHeading();

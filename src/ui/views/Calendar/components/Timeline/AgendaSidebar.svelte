@@ -32,6 +32,7 @@
   import AgendaListName from '../../agenda/AgendaListName.svelte';
   import { newAgendaList } from '../../agenda/newAgendaList';
   import AgendaListEditor from '../../agenda/AgendaListEditor.svelte';
+  import AgendaReminderButton from "../../agenda/AgendaReminderButton.svelte";
   import { applyDragFeedback } from '../../agenda/TouchDndCoordinator';
   import { pauseGestures, resumeGestures } from '../../gestures/GestureCoordinator';
   import { fitAgendaOverlay } from '../../agenda/fitAgendaOverlay';
@@ -52,6 +53,7 @@
   export let checkField: string | undefined = undefined;
   export let timezone: string = 'local';
   export let onRecordClick: ((id: string, event?: MouseEvent) => void) | undefined = undefined;
+  export let onRecordReminder: ((id: string) => void) | undefined = undefined;
   export let onCreateRecord: ((date: dayjs.Dayjs) => void) | undefined = undefined;
   export let visible: boolean = true;  // New: controls visibility on mobile
   export let collapsed: boolean = false;  // Desktop: collapsed sidebar
@@ -761,11 +763,14 @@
       <details class="compact-agenda">
         <summary>{$i18n.t("reminders.compact-agenda")}</summary>
         {#each compactAgenda(grouped.today, grouped.allday, grouped.upcoming) as entry (entry.id)}
-          <button class="event compact-event" type="button" on:click={(event) => handleClick(event, entry.id)}>
-            {#if entry.dateStr}<span class="ev-date">{entry.dateStr}</span>{/if}
-            <span class="ev-time">{entry.time}</span>
-            <span class="ev-title">{entry.title}</span>
-          </button>
+          <div class="agenda-event-row compact-event">
+            <button class="event" type="button" on:click={(event) => handleClick(event, entry.id)}>
+              {#if entry.dateStr}<span class="ev-date">{entry.dateStr}</span>{/if}
+              <span class="ev-time">{entry.time}</span>
+              <span class="ev-title">{entry.title}</span>
+            </button>
+            {#if onRecordReminder}<AgendaReminderButton onActivate={() => onRecordReminder?.(entry.id)} />{/if}
+          </div>
         {:else}
           <p>{labels.empty}</p>
         {/each}
@@ -799,6 +804,7 @@
                   records={customRecords}
                   {titleField}
                   {onRecordClick}
+                  {onRecordReminder}
                   {selectedDate}
                   isFirst={dndLists.indexOf(list) === 0}
                   isLast={dndLists.indexOf(list) === dndLists.length - 1}
@@ -891,7 +897,7 @@
               {#if !isCollapsed && events.length > 0}
                 <ul class="events">
                   {#each events as ev (ev.id)}
-                    <li>
+                    <li class="agenda-event-row">
                       <button 
                         class="event" 
                         style:--color={ev.color || 'var(--text-accent)'}
@@ -908,6 +914,7 @@
                           <span class="ev-span">{ev.spanInfo}</span>
                         {/if}
                       </button>
+                      {#if onRecordReminder}<AgendaReminderButton onActivate={() => onRecordReminder?.(ev.id)} />{/if}
                     </li>
                   {/each}
                 </ul>
@@ -935,6 +942,12 @@
     inline-size: 100%;
     margin-block-start: 0.2em;
   }
+  .agenda-event-row {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+  }
+  .agenda-event-row > .event { flex: 1; min-inline-size: 0; }
   /* Set on the body while the sidebar is resized (catalogue audit C6). */
   :global(.obsidian-projects-agenda-overlay) {
     position: fixed;

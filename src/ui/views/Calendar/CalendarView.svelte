@@ -47,6 +47,7 @@
   import YearHeatmap from "./components/Calendar/YearHeatmap.svelte";
   import { ErrorBoundary } from "src/ui/components/ErrorBoundary";
   import AgendaSidebar from "./components/Timeline/AgendaSidebar.svelte";
+  import { openNoteReminder } from "src/ui/reminders/reminders";
   import { DayPopup } from "./components/DayPopup";
   import { DuplicatePopup } from "./components/DuplicatePopup";
   import type { CalendarConfig, ProcessedCalendarData, ProcessedRecord } from "./types";
@@ -1687,6 +1688,21 @@
     const record = records.find((r: DataRecord) => r.id === id);
     if (record) void activateRecord({ id: record.id, readonly: dataReadOnly || readonly }, event, { app: get(app) });
   }
+
+  function handleAgendaReminder(id: string) {
+    const host = get(app);
+    const file = host.vault.getAbstractFileByPath(id);
+    if (!(file instanceof TFile) || file.extension !== "md") return;
+    const key = config?.startDateField ?? dateField?.name ?? endDateField?.name;
+    const time = config?.startTimeField ?? "startTime";
+    const format = project.dateFormat?.writeFormat;
+    openNoteReminder(host, file, key && key !== "name" ? {
+      dateField: key,
+      timeField: time,
+      timezone: timezoneValue === "local" ? Intl.DateTimeFormat().resolvedOptions().timeZone : timezoneValue,
+      ...(format && { writeFormat: format }),
+    } : undefined);
+  }
   
   /**
    * v3.0.4: Handle saving custom agenda list
@@ -2003,6 +2019,7 @@
         checkField={booleanField?.name}
         timezone={timezoneValue}
         onRecordClick={handleAgendaRecordClick}
+        onRecordReminder={handleAgendaReminder}
         onCreateRecord={!readonly && !dataReadOnly ? (date) => handleRecordAdd(date) : undefined}
         visible={agendaVisible}
         collapsed={isAgendaCollapsed(isMobile, config?.agendaOpen)}

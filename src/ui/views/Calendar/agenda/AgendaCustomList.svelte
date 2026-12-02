@@ -3,6 +3,7 @@
   import { dragHandle } from 'svelte-dnd-action';
   import { Icon } from 'obsidian-svelte';
   import { openContextMenu } from 'src/lib/contextMenu';
+  import AgendaReminderButton from "./AgendaReminderButton.svelte";
   import dayjs, { Dayjs } from 'dayjs';
   import { i18n } from 'src/lib/stores/i18n';
   import type { DataRecord, DataField } from 'src/lib/dataframe/dataframe';
@@ -34,6 +35,7 @@
   export let fields: DataField[] = [];
   export let titleField: string | undefined;
   export let onRecordClick: ((id: string) => void) | undefined;
+  export let onRecordReminder: ((id: string) => void) | undefined = undefined;
   export let selectedDate: Dayjs = dayjs(); // Reference date for formula evaluation
   export let collapsed: boolean = false;
   
@@ -220,12 +222,15 @@
         <div class="list-empty">{t('empty-list')}</div>
       {:else}
         {#each filteredRecords as record (record.id)}
-          <button
-            class="list-item"
-            on:click={() => handleRecordClick(record.id)}
-          >
-            <span class="item-title">{getRecordTitle(record)}</span>
-          </button>
+          <div class="list-record">
+            <button
+              class="list-item"
+              on:click={() => handleRecordClick(record.id)}
+            >
+              <span class="item-title">{getRecordTitle(record)}</span>
+            </button>
+            {#if onRecordReminder}<AgendaReminderButton onActivate={() => onRecordReminder?.(record.id)} />{/if}
+          </div>
         {/each}
       {/if}
     </div>
@@ -233,6 +238,8 @@
 </div>
 
 <style>
+  .list-record { display: flex; align-items: center; }
+  .list-record > .list-item { flex: 1; min-inline-size: 0; }
   .agenda-custom-list {
     --accent: var(--list-accent, var(--interactive-accent));
     margin-bottom: 0.5rem;

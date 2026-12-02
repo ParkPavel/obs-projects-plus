@@ -1,9 +1,13 @@
+import { validEventBinding, type EventReminderBinding } from "./eventTime";
+
 export type ReminderState = "scheduled" | "due" | "missed";
 
 export interface LocalReminder {
   path: string;
   at: number;
   state: ReminderState;
+  event?: EventReminderBinding;
+  unavailable?: true;
 }
 
 export function readReminders(stored: string | null): LocalReminder[] {
@@ -13,20 +17,34 @@ export function readReminders(stored: string | null): LocalReminder[] {
     if (!Array.isArray(parsed)) return [];
     const valid = (parsed as unknown[]).filter((row): row is LocalReminder => {
       if (!row || typeof row !== "object") return false;
-      const { path, at, state } = row as Partial<LocalReminder>;
+      const { path, at, state, event, unavailable } = row as Partial<LocalReminder>;
       return typeof path === "string" && path.length > 0 && typeof at === "number" &&
         Number.isSafeInteger(at) && at > 0 && at <= 8640000000000000 &&
-        (state === "scheduled" || state === "due" || state === "missed");
+        (state === "scheduled" || state === "due" || state === "missed") &&
+        (event === undefined || validEventBinding(event)) && (unavailable === undefined || unavailable === true && event !== undefined);
     });
     return [...new Map(valid.map(rule => [rule.path, rule])).values()].slice(0, 500);
   } catch {
     return [];
   }
 }
-export function transitionReminders(reminders: readonly LocalReminder[], now: number, canDeliver: boolean) {
+export function reconcileEventReminder(rule: LocalReminder, start: number | undefined, now: number): LocalReminder {
+  if (!rule.event) return rule;
+  if (start === undefined) return rule.unavailable ? rule : { ...rule, unavailable: true };
+  const at = start - rule.event.beforeMinutes * 60000;
+  if (at === rule.at && !rule.unavailable) return rule;
+  const { unavailable: _unavailable, ...active } = rule;
+  if (at === rule.at) return active.state === "scheduled" && at <= now ? { ...active, state: "missed" } : active;
+  return { ...active, at, state: at > now ? "scheduled" : "missed" };
+}
+
+export function transitionReminders(
+  reminders: readonly LocalReminder[], now: number, canDeliver: boolean,
+  isReady: (reminder: LocalReminder) => boolean = () => true,
+) {
   const due: LocalReminder[] = [];
   const rows = reminders.map((rule): LocalReminder => {
-    if (rule.state !== "scheduled" || rule.at > now) return rule;
+    if (rule.unavailable || rule.state !== "scheduled" || rule.at > now || !isReady(rule)) return rule;
     const state = canDeliver && now - rule.at <= 60000 ? "due" : "missed";
     const changed = { ...rule, state } as const;
     due.push(changed);
