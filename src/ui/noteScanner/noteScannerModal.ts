@@ -2,20 +2,22 @@ import { getFrontMatterInfo, parseYaml, requestUrl, Setting, type App, type TFil
 import { get } from "svelte/store";
 import { createFrontmatterWriter } from "src/lib/frontmatter/writer";
 import { planScanChanges, isEmptyScanField, scanChangesStillApply, type ScanChange } from "src/lib/noteScanner/scanPatch";
-import { parseScannedCode, type ScannedCode, type ScanFields, type ScanKind } from "src/lib/noteScanner/scannedCode";
+import { parseScannedCode, type ScannedCode, type ScanDraft, type ScanFields, type ScanKind } from "src/lib/noteScanner/scannedCode";
 import { i18n } from "src/lib/stores/i18n";
 import { settings } from "src/lib/stores/settings";
 import { toNumber } from "src/lib/engine/numeric";
 import { productCatalogueAllowed } from "src/lib/noteScanner/cataloguePreference";
 import { decodeProductCatalogue, localProductFields, portionNutrition, productRequestUrl } from "src/lib/noteScanner/productCatalogue";
+import { decodeElectronicReceipt, receiptTable, sameFiscalReceipt, type ElectronicReceipt } from "src/lib/noteScanner/electronicReceipt";
 import { createTransferLayout, ProjectTransferModal } from "src/ui/projectFiles/transferModal";
 import TextField from "src/ui/components/fields/TextField.svelte";
-import ScanPhotoButton from "./ScanPhotoButton.svelte";
+import ScanFileButton from "./ScanFileButton.svelte";
+import { receiptSectionForNote } from "./receiptSection";
 import { createScanImageReader } from "./readScanImage";
 
 type Target =
   | { file: TFile; isWritable: () => boolean }
-  | { accept: (fields: ScanFields) => void; current: ScanFields; label: string; isWritable: () => boolean };
+  | { accept: (draft: ScanDraft) => void; current: ScanDraft; label: string; isWritable: () => boolean };
 
 type ProductCode = Extract<ScannedCode, { kind: "product" }>;
 
@@ -49,15 +51,17 @@ class NoteScannerModal extends ProjectTransferModal {
   private preview!: HTMLElement;
   private status!: HTMLElement;
   private readImage!: ReturnType<typeof createScanImageReader>;
-  private currentDraft: ScanFields;
-  private photoButton: ScanPhotoButton | undefined;
+  private currentDraft: ScanDraft;
+  private receiptReference: ScanFields | undefined;
+  private photoButton: ScanFileButton | undefined;
+  private receiptButton: ScanFileButton | undefined;
   private manualField: (TextField & { syncForSubmit(): boolean }) | undefined;
   private portionField: TextField | undefined;
 
   constructor(app: App, private readonly target: Target, private readonly anchor?: HTMLElement) {
     super(app);
     this.path = "file" in target ? target.file.path : undefined;
-    this.currentDraft = "current" in target ? target.current : {};
+    this.currentDraft = "current" in target ? target.current : { fields: {} };
   }
 
   onOpen(): void {
@@ -75,9 +79,11 @@ class NoteScannerModal extends ProjectTransferModal {
       dropdown.addOption("receipt", t("receipt")).addOption("product", t("product"))
         .setValue(this.kind).onChange(value => {
           this.kind = value === "product" ? "product" : "receipt";
+          this.receiptReference = undefined;
           this.clearPreview();
           this.stopCamera();
           upceSetting.settingEl.hidden = this.kind !== "product";
+          receiptSetting.settingEl.hidden = this.kind !== "receipt";
         });
     });
     new Setting(body).setName(t("camera")).setDesc(t("camera-description"))
@@ -89,9 +95,14 @@ class NoteScannerModal extends ProjectTransferModal {
     });
     this.video.muted = true;
     this.video.hidden = true;
-    this.photoButton = new ScanPhotoButton({
+    this.photoButton = new ScanFileButton({
       target: new Setting(body).setName(t("photo")).controlEl,
-      props: { onSelect: (file: File) => { void this.readPhoto(file); } },
+      props: { label: t("select-photo"), accept: "image/*", onSelect: (file: File) => { void this.readPhoto(file); } },
+    });
+    const receiptSetting = new Setting(body).setName(t("receipt-file"));
+    this.receiptButton = new ScanFileButton({
+      target: receiptSetting.controlEl,
+      props: { label: t("choose-json"), accept: ".json,application/json", onSelect: (file: File) => { void this.readReceipt(file); } },
     });
 
     let manual = "";
@@ -133,6 +144,7 @@ class NoteScannerModal extends ProjectTransferModal {
     this.contentEl.ownerDocument.removeEventListener("visibilitychange", this.onVisibility);
     this.contentEl.ownerDocument.defaultView?.removeEventListener("blur", this.onBlur);
     this.photoButton?.$destroy();
+    this.receiptButton?.$destroy();
     this.manualField?.$destroy();
     this.portionField?.$destroy();
     if (active.get(this.app) === this) active.delete(this.app);
@@ -246,7 +258,7 @@ class NoteScannerModal extends ProjectTransferModal {
   }
 
   private async loadCurrent(): Promise<Record<string, unknown>> {
-    if (!("file" in this.target)) return this.currentDraft;
+    if (!("file" in this.target)) return this.currentDraft.fields;
     const { exists, frontmatter } = getFrontMatterInfo(await this.app.vault.read(this.target.file));
     const data: unknown = exists ? parseYaml(frontmatter) : null;
     if (data === null || data === undefined) return {};
@@ -257,6 +269,77 @@ class NoteScannerModal extends ProjectTransferModal {
   private schemas() {
     // A note may belong to more than one project, including query projects.
     return get(settings).projects.map(project => project.fieldConfig);
+  }
+
+  private async readReceipt(file: File) {
+    this.stopCamera();
+    const reference = this.receiptReference;
+    this.clearPreview();
+    const request = this.previewSession;
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new Error("Receipt file exceeds size limit");
+      const input: unknown = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
+      if (!this.alive || this.previewSession !== request) return;
+      const receipt = decodeElectronicReceipt(input);
+      if (!receipt) throw new Error("Invalid receipt data");
+      if (reference && !sameFiscalReceipt(reference, receipt.fields)) {
+        this.report("receipt-qr-mismatch");
+        return;
+      }
+      const fields = { ...receipt.fields, ...reference };
+      await this.showPreview({ kind: "receipt", fields }, undefined, receipt);
+    } catch {
+      if (this.alive && request === this.previewSession) this.report("receipt-file-invalid");
+    }
+  }
+
+  private addReceiptTools(receipt: ElectronicReceipt, current: Record<string, unknown>, session: number) {
+    const details = this.preview.createEl("details");
+    details.createEl("summary", { text: t("receipt-items", { count: String(receipt.items.length) }) });
+    const list = details.createEl("ul");
+    for (const item of receipt.items) {
+      list.createEl("li", { text: `${item.name} · ${item.quantity} × ${(item.price / 100).toFixed(2)} → ${(item.total / 100).toFixed(2)} ₽` });
+    }
+    if (receipt.total !== receipt.itemTotal) {
+      this.preview.createEl("p", { text: t("receipt-total-mismatch", {
+        items: (receipt.itemTotal / 100).toFixed(2), receipt: (receipt.total / 100).toFixed(2),
+      }) });
+    }
+    const section = {
+      fields: receipt.fields,
+      markdown: receiptTable(receipt, [t("receipt-item-name"), t("receipt-quantity"), t("receipt-price"), t("receipt-line-total")]),
+    };
+    if (!("file" in this.target)) {
+      let include = true;
+      new Setting(this.preview).setName(t("receipt-append")).addToggle(toggle =>
+        toggle.setValue(true).onChange(value => { include = value; }));
+      return () => include ? section : undefined;
+    }
+    const file = this.target.file;
+    const matching = sameFiscalReceipt(current, section.fields);
+    new Setting(this.preview).setName(t("receipt-append")).setDesc(t(matching ? "receipt-append-desc" : "receipt-save-fields"))
+      .addButton(button => button.setButtonText(t("receipt-append")).setDisabled(!matching).onClick(() => {
+        if (!this.alive || session !== this.previewSession) return;
+        button.setDisabled(true);
+        const append = async () => {
+          try {
+            await this.app.vault.process(file, content => {
+              if (!this.canWrite() || session !== this.previewSession) throw new Error("Scanner preview expired");
+              const updated = receiptSectionForNote(content, section);
+              if (updated === undefined) throw new Error("Receipt target mismatch");
+              return updated;
+            });
+            if (this.alive && session === this.previewSession) this.report("receipt-items-saved");
+          } catch {
+            if (this.alive && session === this.previewSession) {
+              this.report("receipt-target-mismatch");
+              button.setDisabled(false);
+            }
+          }
+        };
+        void append();
+      }));
+    return () => undefined;
   }
 
   private findLocalProduct(code: ProductCode, current: Record<string, unknown>): ScanFields | undefined {
@@ -353,8 +436,9 @@ class NoteScannerModal extends ProjectTransferModal {
     }
   }
 
-  private async showPreview(code: ScannedCode, remote?: ScanFields) {
+  private async showPreview(code: ScannedCode, remote?: ScanFields, receipt?: ElectronicReceipt) {
     this.clearPreview();
+    if (code.kind === "receipt" && !receipt) this.receiptReference = code.fields;
     const session = this.previewSession;
     try {
       if (!this.canWrite()) throw new Error("Scanner target unavailable");
@@ -368,8 +452,9 @@ class NoteScannerModal extends ProjectTransferModal {
       const product = code.kind === "product" ? remote ?? this.findLocalProduct(code, current) : undefined;
       const { changes, blocked } = planScanChanges({ ...code.fields, ...product }, current, this.schemas());
       this.preview.createEl("h3", { text: t("preview") });
-      if (!product) this.preview.createEl("p", { text: t(code.kind === "receipt" ? "receipt-missing" : "product-missing") });
+      if (!product && !receipt) this.preview.createEl("p", { text: t(code.kind === "receipt" ? "receipt-missing" : "product-missing") });
       if (code.kind === "product") this.addProductTools(code, product, session);
+      const selectedSection = receipt ? this.addReceiptTools(receipt, current, session) : undefined;
       if (blocked.length) this.preview.createEl("p", { text: t("blocked", { fields: blocked.map(key => t(`fields.${key}`)).join(", ") }) });
       if (!changes.length) {
         this.preview.createEl("p", { text: t("no-changes") });
@@ -403,8 +488,11 @@ class NoteScannerModal extends ProjectTransferModal {
           apply.setDisabled(true);
           toggles.forEach(toggle => { toggle?.setDisabled(true); });
           try {
-            await this.apply([...selected], session);
-            if (this.alive && session === this.previewSession) this.close();
+            await this.apply([...selected], session, selectedSection?.());
+            if (this.alive && session === this.previewSession) {
+              if (receipt && "file" in this.target) await this.showPreview(code, undefined, receipt);
+              else this.close();
+            }
           } catch {
             if (this.alive && session === this.previewSession) {
               this.report("write-failed");
@@ -422,11 +510,11 @@ class NoteScannerModal extends ProjectTransferModal {
     }
   }
 
-  private async apply(changes: ScanChange[], session: number) {
+  private async apply(changes: ScanChange[], session: number, section?: ScanDraft["section"]) {
     if (!this.canWrite() || session !== this.previewSession) throw new Error("Scanner target unavailable");
     const patch: ScanFields = Object.fromEntries(changes.map(({ key, after }) => [key, after]));
     if ("accept" in this.target) {
-      this.target.accept({ ...this.currentDraft, ...patch });
+      this.target.accept({ ...this.currentDraft, fields: { ...this.currentDraft.fields, ...patch }, ...(section && { section }) });
       return;
     }
     await createFrontmatterWriter(this.app).setFields(this.target.file, patch, {

@@ -3,6 +3,10 @@ import { toNumber, toNumbers } from "src/lib/engine/numeric";
 export type ScanKind = "receipt" | "product";
 export type ScanValue = string | number;
 export type ScanFields = Record<string, ScanValue>;
+export interface ScanDraft {
+  fields: ScanFields;
+  section?: { fields: ScanFields; markdown: string };
+}
 
 export type ScannedCode =
   | { kind: "receipt"; fields: ScanFields }

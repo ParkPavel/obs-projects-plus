@@ -24,6 +24,8 @@ import { settings } from "src/lib/stores/settings";
 import { refreshPendingImportIsolation, samePendingImport } from "src/lib/projectFiles/pendingImportIsolation";
 import { CreateNoteModal } from "src/ui/modals/createNoteModal";
 import { closeNoteScanner, openNoteScanner } from "src/ui/noteScanner/noteScannerModal";
+import { receiptSectionForNote } from "src/ui/noteScanner/receiptSection";
+import { installReminders, openNoteReminder, openReminders } from "src/ui/reminders/reminders";
 import { CreateProjectModal } from "src/ui/modals/createProjectModal";
 import { createDemoWithNotices } from "src/ui/app/onboarding/demoRun";
 import { startupReport } from "src/lib/startup/startupReport";
@@ -299,6 +301,8 @@ export default class ProjectsPlusPlugin extends Plugin {
           });
         } else if (file instanceof TFile && file.extension === "md") {
           this.addNoteScannerItem(menu, file);
+          menu.addItem(item => item.setTitle(t("reminders.edit")).setIcon("bell")
+            .onClick(() => openNoteReminder(this.app, file)));
           menu.addItem((item) => {
             item
               .setTitle(t("menus.file.open-in-visualizer.title"))
@@ -365,9 +369,15 @@ export default class ProjectsPlusPlugin extends Plugin {
             new CreateNoteModal(
               this.app,
               project,
-              (name, templatePath, project, scannedFields) => {
+              (name, templatePath, project, scan) => {
                 const record = createDataRecord(name, project);
-                return get(api).createNote(record, [], templatePath, undefined, scannedFields);
+                const section = scan?.section;
+                return get(api).createNote(record, [], templatePath, undefined, scan?.fields, undefined,
+                  section ? content => {
+                    const updated = receiptSectionForNote(content, section);
+                    if (updated === undefined) throw new Error(t("note-scanner.receipt-target-mismatch"));
+                    return updated;
+                  } : undefined);
               },
               // The general command is the one place a project is picked.
               { chooseProject: true }
@@ -390,6 +400,11 @@ export default class ProjectsPlusPlugin extends Plugin {
         if (!checking) openNoteScanner(this.app, { file, isWritable: () => true });
         return true;
       },
+    });
+    this.addCommand({
+      id: "projects-reminders",
+      name: t("reminders.centre"),
+      callback: () => openReminders(this.app),
     });
 
     // ── Stage A.10 — Database schema commands ─────────────────
@@ -482,6 +497,7 @@ export default class ProjectsPlusPlugin extends Plugin {
     // Initialize Svelte stores so that Svelte components can access the App and
     // Plugin objects.
     app.set(this.app);
+    installReminders(this);
     this.register(watchViewport());
     plugin.set(this);
 

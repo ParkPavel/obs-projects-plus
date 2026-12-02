@@ -66,6 +66,7 @@
   import { createWriteQueue } from "./writeQueue";
   import { createUsedValuesCache } from "./usedValuesCache";
   import { openNoteScanner } from "src/ui/noteScanner/noteScannerModal";
+  import { openNoteReminder } from "src/ui/reminders/reminders";
   import { templateFoldersOf } from "src/lib/suggestions/valueSuggestions";
   import {
     dateToCellText,
@@ -751,6 +752,13 @@
         title: t("note-scanner.title"),
         icon: "scan-line",
         onClick: () => scanNote(anchor),
+      },
+      {
+        title: t("reminders.edit"),
+        icon: "bell",
+        onClick: () => {
+          if (isCurrent()) openNoteReminder(app, file);
+        },
       },
       {
         title: t("views.visualizer.pane.actions.add-relation"),

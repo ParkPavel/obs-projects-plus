@@ -13,6 +13,7 @@
 -->
 <script lang="ts">
   import { loadAppLocal, saveAppLocal } from "src/lib/appStorage";
+  import { compactAgenda } from "src/lib/reminders/compactAgenda";
   import dayjs from 'dayjs';
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
   import { dragHandleZone, SHADOW_PLACEHOLDER_ITEM_ID } from 'svelte-dnd-action';
@@ -757,6 +758,18 @@
   
   {#if !collapsed}
     <div class="content">
+      <details class="compact-agenda">
+        <summary>{$i18n.t("reminders.compact-agenda")}</summary>
+        {#each compactAgenda(grouped.today, grouped.allday, grouped.upcoming) as entry (entry.id)}
+          <button class="event compact-event" type="button" on:click={(event) => handleClick(event, entry.id)}>
+            {#if entry.dateStr}<span class="ev-date">{entry.dateStr}</span>{/if}
+            <span class="ev-time">{entry.time}</span>
+            <span class="ev-title">{entry.title}</span>
+          </button>
+        {:else}
+          <p>{labels.empty}</p>
+        {/each}
+      </details>
       {#if agendaMode === 'custom'}
         <!-- CUSTOM MODE -->
         <button class="custom-add-btn" on:click={handleAddList}>
@@ -910,6 +923,18 @@
 </aside>
 
 <style>
+  .compact-agenda {
+    padding: 0.4em 0.6em;
+    border-block-end: var(--ppp-border-width) solid var(--background-modifier-border);
+  }
+  .compact-agenda > summary {
+    cursor: pointer;
+    padding-block: 0.35em;
+  }
+  .compact-event {
+    inline-size: 100%;
+    margin-block-start: 0.2em;
+  }
   /* Set on the body while the sidebar is resized (catalogue audit C6). */
   :global(.obsidian-projects-agenda-overlay) {
     position: fixed;

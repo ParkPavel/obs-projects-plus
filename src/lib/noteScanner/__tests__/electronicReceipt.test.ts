@@ -1,0 +1,41 @@
+import { appendReceiptTable, decodeElectronicReceipt, receiptTable, sameFiscalReceipt } from "../electronicReceipt";
+import { parseScannedCode } from "../scannedCode";
+
+const source = {
+  fiscalDriveNumber: "0000000000000001",
+  fiscalDocumentNumber: 23,
+  fiscalSign: 4819,
+  totalSum: 17409,
+  dateTime: 1796046900,
+  operationType: 2,
+  user: "Sample store",
+  items: [{ name: "Soup | <script>\n[[image]]", quantity: 1.25, price: 14000, sum: 17400 }],
+};
+
+it("parses OFD JSON without rounding the source values or altering the reported total", () => {
+  const receipt = decodeElectronicReceipt({ document: { receipt: source } });
+  expect(receipt?.fields["receipt_merchant"]).toBe("Sample store");
+  expect(receipt?.fields["receipt_total"]).toBe(174.09);
+  expect(receipt?.items[0]?.quantity).toBe(1.25);
+  expect(receipt?.itemTotal).toBe(17400);
+  expect(decodeElectronicReceipt({ receipt: source })).toEqual(receipt);
+});
+
+it("rejects malformed rows and reconciles padded QR identifiers without replacing wall time", () => {
+  expect(decodeElectronicReceipt({ ...source, items: [{ ...source.items[0], sum: 3.5 }] })).toBeUndefined();
+  const receipt = decodeElectronicReceipt(source)!;
+  const qr = parseScannedCode("receipt", "t=20261130T1355&s=174.09&fn=0000000000000001&i=0023&fp=0000004819&n=2")!;
+  expect(sameFiscalReceipt(qr.fields, receipt.fields)).toBe(true);
+  expect(sameFiscalReceipt({ ...qr.fields, receipt_total: 10 }, receipt.fields)).toBe(false);
+  expect(sameFiscalReceipt({ ...qr.fields, receipt_sign: "999" }, receipt.fields)).toBe(false);
+});
+
+it("escapes table content and appends a receipt no more than once", () => {
+  const table = receiptTable(decodeElectronicReceipt(source)!, ["Item", "Quantity", "Price", "Total"]);
+  const body = "Existing user content\n";
+  const inserted = appendReceiptTable(body, table);
+  expect(inserted.startsWith(body)).toBe(true);
+  expect(inserted).toContain("Soup &#124; &#60;script&#62; &#91;&#91;image&#93;&#93;");
+  expect(inserted).toContain("1.25 | 140.00 | 174.00");
+  expect(appendReceiptTable(inserted, table)).toBe(inserted);
+});

@@ -17,7 +17,7 @@
   import type { ProjectDefinition } from "src/settings/settings";
   import { onDestroy, onMount } from "svelte";
   import { openNoteScanner } from "src/ui/noteScanner/noteScannerModal";
-  import type { ScanFields } from "src/lib/noteScanner/scannedCode";
+  import type { ScanDraft } from "src/lib/noteScanner/scannedCode";
 
   let inputRef: HTMLInputElement;
 
@@ -29,7 +29,7 @@
     name: string,
     templatePath: string,
     project: ProjectDefinition,
-    scannedFields?: ScanFields
+    scan?: ScanDraft
   ) => void | Promise<unknown>;
 
   let templatePath = project.templates.at(0) ?? "";
@@ -41,7 +41,7 @@
   // here and the typed name and choices stay for another try.
   let saving = false;
   let saveError = "";
-  let scannedFields: ScanFields | undefined;
+  let scan: ScanDraft | undefined;
   let alive = true;
   onDestroy(() => { alive = false; });
 
@@ -49,8 +49,8 @@
     const projectId = project.id;
     openNoteScanner($app, {
       label: project.name,
-      current: scannedFields ?? {},
-      accept: fields => { scannedFields = fields; },
+      current: scan ?? { fields: {} },
+      accept: draft => { scan = draft; },
       isWritable: () => alive && !saving && project.id === projectId,
     }, event.currentTarget as HTMLElement | null ?? undefined);
   }
@@ -60,7 +60,7 @@
     saving = true;
     saveError = "";
     try {
-      if (scannedFields) await onSave(name, templatePath, project, scannedFields);
+      if (scan) await onSave(name, templatePath, project, scan);
       else await onSave(name, templatePath, project);
     } catch (error) {
       saveError = $i18n.t("modals.note.create.save-error", {
@@ -164,7 +164,7 @@
           on:change={({ detail: id }) => {
             const res = $settings.projects.find((w) => w.id === id);
             if (res) {
-              if (project.id !== res.id) scannedFields = undefined;
+              if (project.id !== res.id) scan = undefined;
               project = res;
             }
           }}
@@ -190,7 +190,7 @@
     {/if}
     <SettingItem
       name={$i18n.t("note-scanner.title")}
-      description={scannedFields ? $i18n.t("note-scanner.draft-ready") : ""}
+      description={scan ? $i18n.t("note-scanner.draft-ready") : ""}
     >
       <Button disabled={saving} on:click={scanDraft}>
         {$i18n.t("note-scanner.open")}
