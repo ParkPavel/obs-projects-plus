@@ -1,6 +1,20 @@
 ﻿{
     "translation": {
         "reminders": {
+            "shared-loading": "正在检查笔记中的共享提醒…",
+            "shared-publish": "通过笔记同步",
+            "shared-disclosure": "仅订阅此笔记的设备使用该规则。更改在仓库同步后生效。",
+            "shared-unavailable": "无法读取共享提醒。同步笔记后请重新打开。",
+            "shared-available": "有可用的共享提醒",
+            "shared-follow": "在此设备启用",
+            "shared-following": "共享提醒",
+            "shared-save": "为已连接设备保存",
+            "shared-save-error": "无法更新共享提醒。请检查时间，同步笔记后重新打开。",
+            "shared-cancel-all": "在所有设备上取消",
+            "shared-stop-local": "仅从此设备移除",
+            "shared-missing": "已暂停 · 共享规则缺失",
+            "shared-conflict": "已暂停 · 版本冲突",
+            "shared-cancelled": "已为所有已连接设备取消",
             "notify-at": "本设备提醒时间 · {{time}}",
             "event-description": "提醒将随事件时间变化。",
             "event-source": "事件时间来源",

@@ -39,7 +39,9 @@ New-note destination precedence is explicit choice, project default, plugin defa
 
 ## Reminders on desktop and mobile
 
-Set a reminder from an event editor or draft. Bind it to the selected date property and calendar context. A date-only value needs an explicit time and time zone. Use a stable event reference and rule ID, revision, time zone, trigger and device selections. Prototype identity across rename before choosing the persistence format. Rescheduling first reconciles the older revision. Deduplicate by rule, occurrence, trigger, channel and device. Keep missed reminders in an in-app centre. Platform acknowledgement of scheduling does not prove delivery.
+Bind an Agenda reminder to the selected date property and calendar time zone. A date-only value needs an explicit time. To share a reminder, the user saves a versioned `pp_reminder` property to the event note. The rule holds a stable ID, revision, change token and either a fixed time or the event field mapping and lead time. The device subscribes from the note and keeps delivery history and subscription state locally. Copying or importing a note does not subscribe any device.
+
+Rescheduling or cancelling saves a new revision. Before delivering, the device re-reads the note. A missing rule, older revision or different change token at the same revision pauses delivery. Cancellation is stored as a revision so devices can observe it when the file syncs. A disconnected device can still act on its last synced version. Missed reminders appear in the in-app centre. Delivery while Obsidian is closed requires a native integration.
 
 | Channel | Feasibility check |
 | --- | --- |

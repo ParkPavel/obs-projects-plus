@@ -1,9 +1,15 @@
 import { getFrontMatterInfo, Notice, parseYaml, Platform, Setting, TFile, type App, type Plugin } from "obsidian";
 import { get } from "svelte/store";
+import { v4 as uuid } from "uuid";
 import { loadAppLocal, saveAppLocal } from "src/lib/appStorage";
 import { readReminders, reconcileEventReminder, transitionReminders, type LocalReminder } from "src/lib/reminders/localReminders";
 import { eventStart, validEventBinding, type EventTimeMapping, type EventReminderBinding } from "src/lib/reminders/eventTime";
 import { toNumber } from "src/lib/engine/numeric";
+import { createFrontmatterWriter } from "src/lib/frontmatter/writer";
+import {
+  adoptSharedReminder, readSharedReminder, reconcileSharedReminder, reviseSharedReminder, SHARED_REMINDER_KEY,
+  sharedFireAt, type SharedReminder, type SharedSchedule,
+} from "src/lib/reminders/sharedReminder";
 import { i18n } from "src/lib/stores/i18n";
 import DateField from "src/ui/components/fields/DateField.svelte";
 import { createTransferLayout, ProjectTransferModal } from "src/ui/projectFiles/transferModal";
@@ -11,6 +17,7 @@ import { createTransferLayout, ProjectTransferModal } from "src/ui/projectFiles/
 const storageKey = "local-reminders.v1";
 const bannerKey = "reminders.desktop-banners";
 const services = new WeakMap<App, Reminders>();
+type ShareSnapshot = { note: Record<string, unknown>; raw: unknown; rule: SharedReminder | undefined };
 
 function t(key: string) {
   return get(i18n).t(`reminders.${key}`);
@@ -54,6 +61,7 @@ class Reminders {
   constructor(readonly app: App) {}
 
   get rows(): readonly LocalReminder[] { return this.records; }
+  row(path: string): LocalReminder | undefined { return this.records.find(rule => rule.path === path); }
 
   private save(rows: LocalReminder[]): void {
     saveAppLocal(storageKey, JSON.stringify(rows));
@@ -76,13 +84,88 @@ class Reminders {
     } catch { return false; }
   }
 
-  private readEvent(mapping: EventTimeMapping, content: string): number | undefined {
+  private readNote(content: string): Record<string, unknown> | undefined {
     try {
       const { exists, frontmatter } = getFrontMatterInfo(content);
-      const data: unknown = exists ? parseYaml(frontmatter) : undefined;
+      const data: unknown = exists ? parseYaml(frontmatter) ?? {} : {};
       if (!data || typeof data !== "object" || Array.isArray(data)) return;
-      return eventStart(mapping, data as Record<string, unknown>);
+      return data as Record<string, unknown>;
     } catch { return undefined; }
+  }
+
+  private readEvent(mapping: EventTimeMapping, content: string): number | undefined {
+    const note = this.readNote(content);
+    return note && eventStart(mapping, note);
+  }
+
+  async shareSnapshot(file: TFile): Promise<ShareSnapshot | undefined> {
+    try {
+      const note = this.readNote(await this.app.vault.read(file));
+      if (!note || !this.alive || this.app.vault.getAbstractFileByPath(file.path) !== file) return;
+      const raw = note[SHARED_REMINDER_KEY];
+      return { note, raw, rule: readSharedReminder(raw) };
+    } catch { return undefined; }
+  }
+
+  private storeShared(file: TFile, shared: SharedReminder, note: Readonly<Record<string, unknown>>): boolean {
+    const path = file.path;
+    const other = this.records.filter(row => row.path !== path);
+    if (other.length >= 500 || other.some(row => row.shared?.id === shared.id)) return false;
+    const next = adoptSharedReminder(path, shared, note, Date.now(), this.row(path));
+    this.save([...other, next]);
+    return true;
+  }
+
+  async followShared(file: TFile, preview: ShareSnapshot, current: () => boolean): Promise<boolean> {
+    const oldRule = this.row(file.path);
+    const loaded = await this.shareSnapshot(file);
+    // Re-read the exact revision shown in the dialog. Joining a copied note
+    // cannot install a second schedule for the original rule on this device.
+    if (!current() || !loaded || loaded.raw !== preview.raw || !loaded.rule || loaded.rule.kind === "cancelled") return false;
+    if (this.row(file.path) !== oldRule || oldRule?.shared?.id === loaded.rule.id) return false;
+    return this.storeShared(file, loaded.rule, loaded.note);
+  }
+
+  async writeShared(file: TFile, preview: ShareSnapshot, schedule: SharedSchedule, current: () => boolean): Promise<boolean> {
+    if (!this.alive || !current() || typeof this.app.fileManager.processFrontMatter !== "function") return false;
+    const oldRule = this.row(file.path);
+    const path = file.path;
+    const active = preview.rule && preview.rule.kind !== "cancelled";
+    if (active && oldRule?.shared?.id !== preview.rule?.id) return false;
+    if (schedule.kind === "cancelled" && !active) return false;
+    if (!preview.rule && preview.raw !== undefined) return false;
+    if (!oldRule && this.records.length >= 500) return false;
+    let properties = preview.note;
+    try {
+      const next = reviseSharedReminder(preview.rule, schedule, uuid, oldRule?.shared);
+      const raw = JSON.stringify(next);
+      if (!readSharedReminder(raw)) return false;
+      await createFrontmatterWriter(this.app).setField(file, SHARED_REMINDER_KEY, raw, {
+        retry: 0,
+        validate: live => {
+          if (!this.alive || !current() || file.path !== path || this.app.vault.getAbstractFileByPath(path) !== file ||
+              live[SHARED_REMINDER_KEY] !== preview.raw || this.row(path) !== oldRule) {
+            throw new Error("Reminder changed before save");
+          }
+          const due = sharedFireAt(next, live);
+          if (schedule.kind !== "cancelled" && (due === undefined || due <= Date.now())) {
+            throw new Error("Invalid reminder time");
+          }
+          properties = { ...live };
+        },
+      });
+      if (!this.alive || this.app.vault.getAbstractFileByPath(file.path) !== file) return true;
+      // A metadata notification or a newer local action may have replaced the
+      // row while the write finished. Preserve that state after committing YAML.
+      if (this.row(file.path) !== oldRule) return true;
+      return this.storeShared(file, next, properties);
+    } catch { return false; }
+  }
+
+  private reconcileFromNote(rule: LocalReminder, content: string, now: number): LocalReminder {
+    const note = this.readNote(content);
+    if (rule.shared) return reconcileSharedReminder(rule, note ?? {}, now);
+    return reconcileEventReminder(rule, note && rule.event && eventStart(rule.event, note), now);
   }
 
   private replaceEvent(before: LocalReminder, after: LocalReminder): void {
@@ -93,23 +176,23 @@ class Reminders {
 
   eventChanged(file: TFile, data: string): void {
     const rule = this.records.find(row => row.path === file.path);
-    if (!rule?.event) return;
-    this.replaceEvent(rule, reconcileEventReminder(rule, this.readEvent(rule.event, data), Date.now()));
+    if (!rule?.event && !rule?.shared) return;
+    this.replaceEvent(rule, this.reconcileFromNote(rule, data, Date.now()));
   }
 
   async restoreEventTimes(): Promise<void> {
     for (const rule of this.records) {
       if (!this.alive) return;
-      if (rule.event) await this.checkEvent(rule, false);
+      if (rule.event || rule.shared) await this.checkEvent(rule, false);
     }
   }
 
   private async checkEvent(rule: LocalReminder, canDeliver: boolean): Promise<void> {
-    const binding = rule.event;
-    if (!binding || this.checking.has(rule) || !this.alive) return;
+    if ((!rule.event && !rule.shared) || this.checking.has(rule) || !this.alive) return;
     const file = this.app.vault.getAbstractFileByPath(rule.path);
     if (!(file instanceof TFile)) {
-      this.replaceEvent(rule, reconcileEventReminder(rule, undefined, Date.now()));
+      this.replaceEvent(rule, rule.shared ? reconcileSharedReminder(rule, {}, Date.now()) :
+        reconcileEventReminder(rule, undefined, Date.now()));
       return;
     }
     this.checking.add(rule);
@@ -120,7 +203,7 @@ class Reminders {
       if (!this.alive || !this.records.includes(rule) || file.path !== rule.path ||
           this.app.vault.getAbstractFileByPath(rule.path) !== file) return;
       const now = Date.now();
-      const updated = reconcileEventReminder(rule, this.readEvent(binding, content), now);
+      const updated = this.reconcileFromNote(rule, content, now);
       const result = transitionReminders([updated], now, canDeliver);
       this.replaceEvent(rule, result.rows[0] ?? updated);
       if (result.deliver.length) this.deliver(file);
@@ -149,7 +232,7 @@ class Reminders {
   tick(canDeliver: boolean): void {
     const now = Date.now();
     void this.checkDueEvents(now, canDeliver);
-    const current = transitionReminders(this.records, now, canDeliver, rule => !rule.event);
+    const current = transitionReminders(this.records, now, canDeliver, rule => !rule.event && !rule.shared);
     if (!current.changed) return;
     this.save(current.rows);
     for (const rule of current.deliver) {
@@ -165,7 +248,7 @@ class Reminders {
     this.checkingDueEvents = true;
     try {
       for (const rule of this.records) {
-        if (rule.event && !rule.unavailable && rule.state === "scheduled" && rule.at <= now) {
+        if ((rule.event || rule.shared) && !rule.unavailable && !rule.sharedIssue && rule.state === "scheduled" && rule.at <= now) {
           await this.checkEvent(rule, canDeliver);
         }
       }
@@ -218,6 +301,9 @@ class Reminders {
 class ReminderDialog extends ProjectTransferModal {
   private field: (DateField & { commitDraft(): boolean }) | undefined;
   private centreBody: HTMLElement | undefined;
+  private share: ShareSnapshot | undefined;
+  private shareOnSave = false;
+  private following = false;
 
   constructor(private readonly reminders: Reminders, private readonly file?: TFile, private readonly event?: EventTimeMapping) {
     super(reminders.app);
@@ -228,12 +314,82 @@ class ReminderDialog extends ProjectTransferModal {
     const { body, actions } = createTransferLayout(this.contentEl);
     new Setting(actions).addButton(button => button.setButtonText(get(i18n).t("common.cancel")).onClick(() => this.close()));
     if (this.file) {
+      const local = this.reminders.row(this.file.path);
+      this.following = Boolean(local?.shared && local.sharedIssue !== "cancelled");
       if (this.event) this.renderEventEditor(this.file, this.event, body, actions);
       else this.renderEditor(this.file, body, actions);
+      this.renderSharing(this.file, body);
       return;
     }
     this.centreBody = body;
     this.refreshCentre();
+  }
+
+  private renderSharing(file: TFile, body: HTMLElement): void {
+    const info = body.createDiv();
+    info.createEl("p", { text: t("shared-loading") });
+    void this.reminders.shareSnapshot(file).then(snapshot => {
+      if (!info.isConnected) return;
+      info.empty();
+      this.share = snapshot;
+      if (!snapshot || (!snapshot.rule && snapshot.raw !== undefined)) {
+        info.createEl("p", { text: t("shared-unavailable") });
+        return;
+      }
+      const rule = snapshot.rule;
+      const row = this.reminders.row(file.path);
+      if (!rule || rule.kind === "cancelled") {
+        if (!this.following) new Setting(info).setName(t("shared-publish")).setDesc(t("shared-disclosure"))
+          .addToggle(toggle => toggle.onChange(on => { this.shareOnSave = on; }));
+        else info.createEl("p", { text: t("shared-unavailable") });
+        return;
+      }
+      const status = info.createEl("p", { attr: { role: "status" } });
+      if (row?.sharedIssue) status.textContent = t(`shared-${row.sharedIssue}`);
+      if (row?.shared?.id !== rule.id) {
+        new Setting(info).setName(t("shared-available")).setDesc(t("shared-disclosure"))
+          .addButton(button => button.setButtonText(t("shared-follow")).onClick(() => {
+            button.setDisabled(true);
+            void this.reminders.followShared(file, snapshot, () => info.isConnected).then(ok => {
+              if (!info.isConnected) return;
+              if (ok) this.close();
+              else {
+                status.textContent = t("shared-save-error");
+                button.setDisabled(false);
+              }
+            });
+          }));
+        return;
+      }
+      new Setting(info).setName(t("shared-following")).setDesc(t("shared-disclosure"))
+        .addButton(button => button.setButtonText(t("shared-cancel-all")).onClick(() => {
+          button.setDisabled(true);
+          void this.reminders.writeShared(file, snapshot, { kind: "cancelled" }, () => info.isConnected).then(ok => {
+            if (!info.isConnected) return;
+            if (ok) this.close();
+            else {
+              status.textContent = t("shared-save-error");
+              button.setDisabled(false);
+            }
+          });
+        }));
+    });
+  }
+
+  private async saveReminder(
+    file: TFile, schedule: Exclude<SharedSchedule, { kind: "cancelled" }>, current: () => boolean,
+  ): Promise<boolean> {
+    if (this.following || this.shareOnSave) {
+      const snapshot = this.share;
+      if (!snapshot || this.following && (!snapshot.rule || snapshot.rule.kind === "cancelled")) return false;
+      return this.reminders.writeShared(file, snapshot, schedule, current);
+    }
+    return schedule.kind === "event" ? this.reminders.scheduleEvent(file, schedule.event, current) :
+      this.reminders.schedule(file, schedule.at);
+  }
+
+  private saveMessage(): string {
+    return t(this.following || this.shareOnSave ? "shared-save-error" : this.event ? "event-save-error" : "save-error");
   }
 
   refreshCentre(): void {
@@ -257,14 +413,15 @@ class ReminderDialog extends ProjectTransferModal {
     if (!this.reminders.rows.length) body.createEl("p", { text: t("empty") });
     const rows = [...this.reminders.rows].sort((first, second) => first.at - second.at);
     for (const row of rows) {
-      const description = row.unavailable ? t("event-unavailable") : `${new Date(row.at).toLocaleString()} · ${t(row.state)}`;
+      const description = row.sharedIssue ? t(`shared-${row.sharedIssue}`) : row.unavailable ? t("event-unavailable") :
+        `${new Date(row.at).toLocaleString()} · ${t(row.state)}${row.shared ? " · " + t("shared-following") : ""}`;
       new Setting(body).setName(row.path).setDesc(description)
         .addButton(button => button.setButtonText(t("open-note")).onClick(() => {
           const file = this.app.vault.getAbstractFileByPath(row.path);
           if (!(file instanceof TFile)) return;
           this.close();
           void this.app.workspace.getLeaf(false).openFile(file);
-        })).addButton(button => button.setButtonText(t("remove")).onClick(() => {
+        })).addButton(button => button.setButtonText(t(row.shared ? "shared-stop-local" : "remove")).onClick(() => {
           this.reminders.cancel(row.path);
           this.refreshCentre();
         }));
@@ -300,18 +457,19 @@ class ReminderDialog extends ProjectTransferModal {
     });
     const status = body.createEl("p", { attr: { role: "status" } });
     new Setting(body).addButton(button => button.setButtonText(t("fixed-time")).onClick(() => this.reminders.edit(file, null)));
-    const buttons = new Setting(actions).addButton(button => button.setButtonText(t("save")).setCta().onClick(() => {
+    const buttons = new Setting(actions).addButton(button => button.setButtonText(t(this.following ? "shared-save" : "save")).setCta().onClick(() => {
       button.setDisabled(true);
-      void this.reminders.scheduleEvent(file, { ...mapping, beforeMinutes: minutes }, () => button.buttonEl.isConnected).then(saved => {
+      void this.saveReminder(file, { kind: "event", event: { ...mapping, beforeMinutes: minutes } },
+        () => button.buttonEl.isConnected).then(saved => {
         if (!button.buttonEl.isConnected) return;
         if (saved) this.close();
         else {
-          status.textContent = t("event-save-error");
+          status.textContent = this.saveMessage();
           button.setDisabled(false);
         }
       });
     }));
-    if (existing) buttons.addButton(button => button.setButtonText(t("remove")).onClick(() => {
+    if (existing) buttons.addButton(button => button.setButtonText(t(existing.shared ? "shared-stop-local" : "remove")).onClick(() => {
       this.reminders.cancel(file.path);
       this.close();
     }));
@@ -331,14 +489,22 @@ class ReminderDialog extends ProjectTransferModal {
     } }) as DateField & { commitDraft(): boolean };
     this.field.$on("change", (event: CustomEvent<Date | null>) => { chosen = event.detail; });
     const status = body.createEl("p", { attr: { role: "status" } });
-    const buttons = new Setting(actions).addButton(button => button.setButtonText(t("save")).setCta().onClick(() => {
-      if (!this.field?.commitDraft() || !chosen || !this.reminders.schedule(file, chosen.getTime())) {
+    const buttons = new Setting(actions).addButton(button => button.setButtonText(t(this.following ? "shared-save" : "save")).setCta().onClick(() => {
+      if (!this.field?.commitDraft() || !chosen) {
         status.textContent = t("save-error");
         return;
       }
-      this.close();
+      button.setDisabled(true);
+      void this.saveReminder(file, { kind: "fixed", at: chosen.getTime() }, () => button.buttonEl.isConnected).then(saved => {
+        if (!button.buttonEl.isConnected) return;
+        if (saved) this.close();
+        else {
+          status.textContent = this.saveMessage();
+          button.setDisabled(false);
+        }
+      });
     }));
-    if (existing) buttons.addButton(button => button.setButtonText(t("remove")).onClick(() => {
+    if (existing) buttons.addButton(button => button.setButtonText(t(existing.shared ? "shared-stop-local" : "remove")).onClick(() => {
       this.reminders.cancel(file.path);
       this.close();
     }));

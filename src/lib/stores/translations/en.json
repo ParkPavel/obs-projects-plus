@@ -1,6 +1,20 @@
 ﻿{
     "translation": {
         "reminders": {
+            "shared-loading": "Checking the note for a shared reminder…",
+            "shared-publish": "Share through the note",
+            "shared-disclosure": "Only devices that subscribe to this note will use the rule. Changes take effect after vault sync.",
+            "shared-unavailable": "The shared reminder could not be read. Close the dialog and reopen the note after syncing.",
+            "shared-available": "Shared reminder available",
+            "shared-follow": "Use on this device",
+            "shared-following": "Shared reminder",
+            "shared-save": "Save for connected devices",
+            "shared-save-error": "Could not update the shared reminder. Check the time, sync the note and reopen this dialog.",
+            "shared-cancel-all": "Cancel on all devices",
+            "shared-stop-local": "Remove on this device",
+            "shared-missing": "Paused · shared rule missing",
+            "shared-conflict": "Paused · conflicting versions",
+            "shared-cancelled": "Cancelled on all connected devices",
             "notify-at": "Reminder time on this device · {{time}}",
             "event-description": "This reminder follows changes to the event time.",
             "event-source": "Event time source",

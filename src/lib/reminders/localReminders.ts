@@ -1,4 +1,5 @@
 import { validEventBinding, type EventReminderBinding } from "./eventTime";
+import { validSharedRevision, type SharedReminderIssue, type SharedReminderRevision } from "./sharedReminder";
 
 export type ReminderState = "scheduled" | "due" | "missed";
 
@@ -8,6 +9,8 @@ export interface LocalReminder {
   state: ReminderState;
   event?: EventReminderBinding;
   unavailable?: true;
+  shared?: SharedReminderRevision;
+  sharedIssue?: SharedReminderIssue;
 }
 
 export function readReminders(stored: string | null): LocalReminder[] {
@@ -17,11 +20,13 @@ export function readReminders(stored: string | null): LocalReminder[] {
     if (!Array.isArray(parsed)) return [];
     const valid = (parsed as unknown[]).filter((row): row is LocalReminder => {
       if (!row || typeof row !== "object") return false;
-      const { path, at, state, event, unavailable } = row as Partial<LocalReminder>;
+      const { path, at, state, event, unavailable, shared, sharedIssue } = row as Partial<LocalReminder>;
       return typeof path === "string" && path.length > 0 && typeof at === "number" &&
         Number.isSafeInteger(at) && at > 0 && at <= 8640000000000000 &&
         (state === "scheduled" || state === "due" || state === "missed") &&
-        (event === undefined || validEventBinding(event)) && (unavailable === undefined || unavailable === true && event !== undefined);
+        (event === undefined || validEventBinding(event)) && (unavailable === undefined || unavailable === true && event !== undefined) &&
+        (shared === undefined || validSharedRevision(shared)) &&
+        (sharedIssue === undefined || shared !== undefined && ["missing", "conflict", "cancelled"].includes(sharedIssue));
     });
     return [...new Map(valid.map(rule => [rule.path, rule])).values()].slice(0, 500);
   } catch {
@@ -44,7 +49,7 @@ export function transitionReminders(
 ) {
   const due: LocalReminder[] = [];
   const rows = reminders.map((rule): LocalReminder => {
-    if (rule.unavailable || rule.state !== "scheduled" || rule.at > now || !isReady(rule)) return rule;
+    if (rule.unavailable || rule.sharedIssue || rule.state !== "scheduled" || rule.at > now || !isReady(rule)) return rule;
     const state = canDeliver && now - rule.at <= 60000 ? "due" : "missed";
     const changed = { ...rule, state } as const;
     due.push(changed);

@@ -1,6 +1,7 @@
 import { TFile } from "obsidian";
 type Plugin = import("obsidian").Plugin;
 import { loadAppLocal, saveAppLocal } from "src/lib/appStorage";
+import { SHARED_REMINDER_KEY } from "src/lib/reminders/sharedReminder";
 import { installReminders } from "../reminders";
 
 jest.mock("obsidian", () => ({
@@ -103,6 +104,44 @@ it("checks the live file before firing and follows a date through deletion and r
     const writes = jest.mocked(saveAppLocal).mock.calls.length;
     await jest.advanceTimersByTimeAsync(5000);
     expect(saveAppLocal).toHaveBeenCalledTimes(writes);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it("reads a synced cancellation at delivery time even before Obsidian reports a metadata change", async () => {
+  jest.useFakeTimers();
+  jest.mocked(saveAppLocal).mockClear();
+  try {
+    const path = "Shared.md";
+    const at = Date.now() + 5000;
+    const id = "00000000-0000-4000-8000-000000000001";
+    const rule = { path, at, state: "scheduled", shared: { id, revision: 1, change: id } };
+    const cancellation = { id, revision: 2, change: "00000000-0000-4000-8000-000000000002" };
+    const file = Object.assign(Object.create(TFile.prototype) as object, { path, name: path });
+    const read = jest.fn(() => Promise.resolve(JSON.stringify({
+      [SHARED_REMINDER_KEY]: JSON.stringify({ ...cancellation, kind: "cancelled", version: 1 }),
+    })));
+    jest.mocked(loadAppLocal).mockImplementation(key => key === "local-reminders.v1" ? JSON.stringify([rule]) : null);
+    const plugin = {
+      app: {
+        workspace: { containerEl: document.body },
+        vault: { on: jest.fn(), getAbstractFileByPath: () => file, read },
+      },
+      registerInterval: jest.fn(),
+      registerDomEvent: jest.fn(),
+      registerEvent: jest.fn(),
+      register: jest.fn(),
+    };
+    installReminders(plugin as unknown as Plugin);
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(saveAppLocal).toHaveBeenCalledTimes(1);
+    expect(saveAppLocal).toHaveBeenLastCalledWith("local-reminders.v1", JSON.stringify([
+      { path, at, state: "missed", shared: cancellation, sharedIssue: "cancelled" },
+    ]));
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(saveAppLocal).toHaveBeenCalledTimes(1);
   } finally {
     jest.useRealTimers();
   }
