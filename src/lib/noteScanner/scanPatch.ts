@@ -24,9 +24,10 @@ export function planScanChanges(
   const blocked: string[] = [];
   for (const [key, after] of Object.entries(fields)) {
     const before = Object.hasOwn(current, key) ? current[key] : undefined;
-    const expected = key === "receipt_date" ? "datetime" : typeof after;
+    const expected = key === "receipt_date" ? "datetime" :
+      key === "product_retrieved" ? "date" : key === "product_source" ? "url" : typeof after;
     const compatibleType = (type: string | undefined) => !type || type === expected ||
-      (key === "receipt_date" && type === "string");
+      (typeof after === "string" && type === "string");
     if (!compatibleType(types[key]) || schemas.some(schema => {
       const field = schema[key];
       return field && (field.formula || field.relation || field.rollup || !compatibleType(field.type));

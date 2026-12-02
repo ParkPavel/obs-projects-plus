@@ -4,10 +4,9 @@ export type ScanKind = "receipt" | "product";
 export type ScanValue = string | number;
 export type ScanFields = Record<string, ScanValue>;
 
-export interface ScannedCode {
-  kind: ScanKind;
-  fields: ScanFields;
-}
+export type ScannedCode =
+  | { kind: "receipt"; fields: ScanFields }
+  | { kind: "product"; fields: ScanFields; barcode: string };
 
 const receiptKeys = ["t", "s", "fn", "i", "fp", "n"];
 
@@ -66,7 +65,7 @@ function decodeProduct(input: string, upce: boolean): ScannedCode | undefined {
   const digits = toNumbers(Array.from(code).reverse());
   const total = digits.reduce((sum, digit, index) => sum + digit * (index % 2 ? 3 : 1), 0);
   if (total % 10 !== 0) return;
-  return { kind: "product", fields: { product_gtin: code.padStart(14, "0") } };
+  return { kind: "product", barcode: code.length === 12 ? "0" + code : code, fields: { product_gtin: code.padStart(14, "0") } };
 }
 
 export function parseScannedCode(kind: ScanKind, raw: string, upce = false): ScannedCode | undefined {

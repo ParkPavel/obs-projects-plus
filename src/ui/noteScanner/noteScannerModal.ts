@@ -1,10 +1,13 @@
-import { getFrontMatterInfo, parseYaml, Setting, type App, type TFile } from "obsidian";
+import { getFrontMatterInfo, parseYaml, requestUrl, Setting, type App, type TFile } from "obsidian";
 import { get } from "svelte/store";
 import { createFrontmatterWriter } from "src/lib/frontmatter/writer";
 import { planScanChanges, isEmptyScanField, scanChangesStillApply, type ScanChange } from "src/lib/noteScanner/scanPatch";
 import { parseScannedCode, type ScannedCode, type ScanFields, type ScanKind } from "src/lib/noteScanner/scannedCode";
 import { i18n } from "src/lib/stores/i18n";
 import { settings } from "src/lib/stores/settings";
+import { toNumber } from "src/lib/engine/numeric";
+import { productCatalogueAllowed } from "src/lib/noteScanner/cataloguePreference";
+import { decodeProductCatalogue, localProductFields, portionNutrition, productRequestUrl } from "src/lib/noteScanner/productCatalogue";
 import { createTransferLayout, ProjectTransferModal } from "src/ui/projectFiles/transferModal";
 import TextField from "src/ui/components/fields/TextField.svelte";
 import ScanPhotoButton from "./ScanPhotoButton.svelte";
@@ -13,6 +16,8 @@ import { createScanImageReader } from "./readScanImage";
 type Target =
   | { file: TFile; isWritable: () => boolean }
   | { accept: (fields: ScanFields) => void; current: ScanFields; label: string; isWritable: () => boolean };
+
+type ProductCode = Extract<ScannedCode, { kind: "product" }>;
 
 const active = new WeakMap<App, NoteScannerModal>();
 
@@ -47,6 +52,7 @@ class NoteScannerModal extends ProjectTransferModal {
   private currentDraft: ScanFields;
   private photoButton: ScanPhotoButton | undefined;
   private manualField: (TextField & { syncForSubmit(): boolean }) | undefined;
+  private portionField: TextField | undefined;
 
   constructor(app: App, private readonly target: Target, private readonly anchor?: HTMLElement) {
     super(app);
@@ -128,6 +134,7 @@ class NoteScannerModal extends ProjectTransferModal {
     this.contentEl.ownerDocument.defaultView?.removeEventListener("blur", this.onBlur);
     this.photoButton?.$destroy();
     this.manualField?.$destroy();
+    this.portionField?.$destroy();
     if (active.get(this.app) === this) active.delete(this.app);
     this.contentEl.empty();
     if (this.anchor?.isConnected) this.anchor.focus();
@@ -146,6 +153,8 @@ class NoteScannerModal extends ProjectTransferModal {
 
   private clearPreview() {
     this.previewSession++;
+    this.portionField?.$destroy();
+    this.portionField = undefined;
     this.preview.empty();
     this.report();
   }
@@ -250,16 +259,117 @@ class NoteScannerModal extends ProjectTransferModal {
     return get(settings).projects.map(project => project.fieldConfig);
   }
 
-  private async showPreview(code: ScannedCode) {
+  private findLocalProduct(code: ProductCode, current: Record<string, unknown>): ScanFields | undefined {
+    const gtin = code.fields["product_gtin"];
+    if (current["product_gtin"] === gtin) {
+      const ownProduct = localProductFields(current);
+      if (Object.keys(ownProduct).length) return ownProduct;
+    }
+    let found: ScanFields | undefined;
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      if (file.path === this.path) continue;
+      const note = this.app.metadataCache.getFileCache(file)?.frontmatter;
+      if (note?.["product_gtin"] !== gtin) continue;
+      const fields = localProductFields(note as Record<string, unknown>);
+      if (!Object.keys(fields).length) continue;
+      if (found) return;
+      found = fields;
+    }
+    return found;
+  }
+
+  private addProductTools(code: ProductCode, product: ScanFields | undefined, session: number) {
+    if (product) {
+      this.preview.createEl("p", { text: t(product["product_source"] ? "product-with-source" : "product-from-vault") });
+      const unit = product["product_nutrition_unit"];
+      if (unit === "g" || unit === "ml") this.addPortionCalculator(product, unit);
+      else new Setting(this.preview).setName(t("portion")).setDesc(t("portion-basis-unknown"))
+        .addDropdown(dropdown => dropdown.addOption("", t("confirm-basis")).addOption("g", t("unit-g"))
+          .addOption("ml", t("unit-ml")).onChange(value => {
+            if (value === "g" || value === "ml") {
+              void this.showPreview(code, { ...product, product_nutrition_unit: value });
+            }
+          }));
+    }
+    const allowed = productCatalogueAllowed();
+    const row = new Setting(this.preview).setName(t("catalogue"))
+      .setDesc(t(allowed ? "catalogue-disclosure" : "catalogue-disabled"));
+    row.addButton(button => button.setButtonText(t("catalogue-search")).setDisabled(!allowed).onClick(() => {
+      if (!productCatalogueAllowed() || !this.alive || session !== this.previewSession) return;
+      button.setDisabled(true);
+      this.report("catalogue-loading");
+      void this.loadProduct(code, session).finally(() => {
+        if (this.alive && session === this.previewSession) button.setDisabled(!productCatalogueAllowed());
+      });
+    }));
+  }
+
+  private addPortionCalculator(fields: ScanFields, basis: "g" | "ml") {
+    const result = this.preview.createEl("p", { attr: { role: "status" } });
+    let size = "";
+    let unit = basis;
+    const update = () => {
+      const value = toNumber(size);
+      const preview = value === null ? {} : portionNutrition(fields, value, unit);
+      const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+      const items = Object.entries(preview).map(([key, amount]) => `${t(`fields.${key}`)} · ${number.format(amount as number)}`);
+      result.textContent = items.join(" · ");
+    };
+    const row = new Setting(this.preview).setName(t("portion"));
+    row.addDropdown(dropdown => dropdown.addOption("g", t("unit-g")).addOption("ml", t("unit-ml"))
+      .setValue(unit).onChange(value => { unit = value === "ml" ? "ml" : "g"; update(); }));
+    this.portionField = new TextField({
+      target: row.controlEl,
+      props: { value: "", ariaLabel: t("portion"), inputMode: "decimal" },
+    });
+    this.portionField.$on("input", (event: CustomEvent<string>) => { size = event.detail; update(); });
+  }
+
+  private async loadProduct(code: ProductCode, session: number) {
+    try {
+      const response = await requestUrl({
+        url: productRequestUrl(code.barcode),
+        headers: { "User-Agent": "ProjectsPlus/3.7.4 (https://github.com/ParkPavel/obs-projects-plus)" },
+        throw: false,
+      });
+      if (!this.alive || session !== this.previewSession) return;
+      if (!productCatalogueAllowed()) {
+        this.report("catalogue-disabled");
+        return;
+      }
+      if (response.status === 404) {
+        this.report("catalogue-not-found");
+        return;
+      }
+      if (response.status !== 200) throw new Error("Catalogue request failed");
+      const result = decodeProductCatalogue(response.json as unknown, code.barcode, new Date().toISOString().slice(0, 10));
+      if (!result) {
+        this.report("catalogue-not-found");
+        return;
+      }
+      await this.showPreview(code, result);
+    } catch {
+      if (this.alive && session === this.previewSession) this.report("catalogue-failed");
+    }
+  }
+
+  private async showPreview(code: ScannedCode, remote?: ScanFields) {
     this.clearPreview();
     const session = this.previewSession;
     try {
       if (!this.canWrite()) throw new Error("Scanner target unavailable");
       const current = await this.loadCurrent();
       if (!this.alive || session !== this.previewSession) return;
-      const { changes, blocked } = planScanChanges(code.fields, current, this.schemas());
+      if (code.kind === "product" && !isEmptyScanField(current["product_gtin"]) &&
+          current["product_gtin"] !== code.fields["product_gtin"]) {
+        this.report("product-target-mismatch");
+        return;
+      }
+      const product = code.kind === "product" ? remote ?? this.findLocalProduct(code, current) : undefined;
+      const { changes, blocked } = planScanChanges({ ...code.fields, ...product }, current, this.schemas());
       this.preview.createEl("h3", { text: t("preview") });
-      this.preview.createEl("p", { text: t(code.kind === "receipt" ? "receipt-missing" : "product-missing") });
+      if (!product) this.preview.createEl("p", { text: t(code.kind === "receipt" ? "receipt-missing" : "product-missing") });
+      if (code.kind === "product") this.addProductTools(code, product, session);
       if (blocked.length) this.preview.createEl("p", { text: t("blocked", { fields: blocked.map(key => t(`fields.${key}`)).join(", ") }) });
       if (!changes.length) {
         this.preview.createEl("p", { text: t("no-changes") });
@@ -293,7 +403,7 @@ class NoteScannerModal extends ProjectTransferModal {
           apply.setDisabled(true);
           toggles.forEach(toggle => { toggle?.setDisabled(true); });
           try {
-            await this.apply([...selected]);
+            await this.apply([...selected], session);
             if (this.alive && session === this.previewSession) this.close();
           } catch {
             if (this.alive && session === this.previewSession) {
@@ -312,8 +422,8 @@ class NoteScannerModal extends ProjectTransferModal {
     }
   }
 
-  private async apply(changes: ScanChange[]) {
-    if (!this.canWrite()) throw new Error("Scanner target unavailable");
+  private async apply(changes: ScanChange[], session: number) {
+    if (!this.canWrite() || session !== this.previewSession) throw new Error("Scanner target unavailable");
     const patch: ScanFields = Object.fromEntries(changes.map(({ key, after }) => [key, after]));
     if ("accept" in this.target) {
       this.target.accept({ ...this.currentDraft, ...patch });
@@ -322,7 +432,7 @@ class NoteScannerModal extends ProjectTransferModal {
     await createFrontmatterWriter(this.app).setFields(this.target.file, patch, {
       retry: 0,
       validate: current => {
-        if (!this.canWrite() || !scanChangesStillApply(changes, current, this.schemas())) {
+        if (!this.canWrite() || session !== this.previewSession || !scanChangesStillApply(changes, current, this.schemas())) {
           throw new Error("Scanner preview expired");
         }
       },
