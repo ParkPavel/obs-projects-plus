@@ -65,6 +65,7 @@
   import ChipsEditor from "./ChipsEditor.svelte";
   import { createWriteQueue } from "./writeQueue";
   import { createUsedValuesCache } from "./usedValuesCache";
+  import { openNoteScanner } from "src/ui/noteScanner/noteScannerModal";
   import { templateFoldersOf } from "src/lib/suggestions/valueSuggestions";
   import {
     dateToCellText,
@@ -733,6 +734,7 @@
   function blockMenu(event: MouseEvent): void {
     event.preventDefault();
     event.stopPropagation();
+    const anchor = event.currentTarget as HTMLElement;
     const items: ContextMenuEntry[] = [
       {
         title: showHidden
@@ -744,6 +746,11 @@
         onClick: () => {
           showHidden = !showHidden;
         },
+      },
+      {
+        title: t("note-scanner.title"),
+        icon: "scan-line",
+        onClick: () => scanNote(anchor),
       },
       {
         title: t("views.visualizer.pane.actions.add-relation"),
@@ -759,6 +766,12 @@
       },
     ];
     openContextMenu(ownedMenu(readonly ? items.slice(0, 1) : items), event.currentTarget as HTMLElement, app);
+  }
+
+  function scanNote(anchor: HTMLElement) {
+    if (isCurrent() && !readonly) {
+      openNoteScanner(app, { file, isWritable: () => isCurrent() && !readonly }, anchor);
+    }
   }
 
   $: if (readonly) retireEditors();
@@ -834,13 +847,24 @@
       <Icon name={collapsed ? "chevron-right" : "chevron-down"} size="sm" />
       {t("views.visualizer.block.title")}
     </button>
-    <button
-      type="button"
-      class="ppp-note-props__icon clickable-icon"
-      aria-label={t("views.visualizer.block.options")}
-      title={t("views.visualizer.block.options")}
-      on:click={blockMenu}
-    ><Icon name="more-horizontal" size="sm" /></button>
+    <div class="ppp-note-props__head-actions">
+      {#if !readonly}
+        <button
+          type="button"
+          class="ppp-note-props__icon clickable-icon"
+          aria-label={t("note-scanner.title")}
+          title={t("note-scanner.title")}
+          on:click={(event) => scanNote(event.currentTarget)}
+        ><Icon name="scan-line" size="sm" /></button>
+      {/if}
+      <button
+        type="button"
+        class="ppp-note-props__icon clickable-icon"
+        aria-label={t("views.visualizer.block.options")}
+        title={t("views.visualizer.block.options")}
+        on:click={blockMenu}
+      ><Icon name="more-horizontal" size="sm" /></button>
+    </div>
   </header>
 
   {#if !collapsed}
@@ -1127,6 +1151,11 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.6em;
+  }
+  .ppp-note-props__head-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.2em;
   }
   .ppp-note-props__title {
     display: inline-flex;

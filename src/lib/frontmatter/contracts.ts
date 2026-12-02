@@ -53,6 +53,9 @@ export interface FrontmatterReader {
  * Options controlling a single write operation.
  */
 export interface WriteOpts {
+  /** Check the live values inside the host's write lock before applying a patch. */
+  readonly validate?: (frontmatter: Readonly<Record<string, unknown>>) => void;
+
   /**
    * Retry attempts on transient failures (ENOENT race during file
    * rename, lock contention). Default `3` with exponential backoff.

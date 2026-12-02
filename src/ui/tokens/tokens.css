@@ -791,6 +791,11 @@ body {
 .ppp-transfer-viewport .ppp-transfer-flow { flex: 1 1 auto; max-height: 100%; }
 .ppp-transfer-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .ppp-transfer-body > p:first-child { margin-top: 0; color: var(--text-muted); }
+.ppp-scan-video {
+  inline-size: 100%;
+  max-block-size: 16em;
+  object-fit: contain;
+}
 .ppp-transfer-status:empty, .ppp-transfer-documents:empty { margin: 0; }
 .ppp-transfer-status:not(:empty) { margin-block: var(--size-4-3); }
 .ppp-transfer-actions { flex: none; padding-top: var(--size-4-2); border-top: var(--border-width) solid var(--background-modifier-border); }

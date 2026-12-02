@@ -23,6 +23,7 @@ import { watchViewport } from "src/lib/stores/ui";
 import { settings } from "src/lib/stores/settings";
 import { refreshPendingImportIsolation, samePendingImport } from "src/lib/projectFiles/pendingImportIsolation";
 import { CreateNoteModal } from "src/ui/modals/createNoteModal";
+import { closeNoteScanner, openNoteScanner } from "src/ui/noteScanner/noteScannerModal";
 import { CreateProjectModal } from "src/ui/modals/createProjectModal";
 import { createDemoWithNotices } from "src/ui/app/onboarding/demoRun";
 import { startupReport } from "src/lib/startup/startupReport";
@@ -297,6 +298,7 @@ export default class ProjectsPlusPlugin extends Plugin {
               });
           });
         } else if (file instanceof TFile && file.extension === "md") {
+          this.addNoteScannerItem(menu, file);
           menu.addItem((item) => {
             item
               .setTitle(t("menus.file.open-in-visualizer.title"))
@@ -316,6 +318,9 @@ export default class ProjectsPlusPlugin extends Plugin {
         }
       })
     );
+    this.registerEvent(this.app.workspace.on("editor-menu", (menu, _editor, view) => {
+      if (view.file?.extension === "md") this.addNoteScannerItem(menu, view.file);
+    }));
 
     // Command to show the Projects view.
     this.addCommand({
@@ -360,9 +365,9 @@ export default class ProjectsPlusPlugin extends Plugin {
             new CreateNoteModal(
               this.app,
               project,
-              (name, templatePath, project) => {
+              (name, templatePath, project, scannedFields) => {
                 const record = createDataRecord(name, project);
-                return get(api).createNote(record, [], templatePath);
+                return get(api).createNote(record, [], templatePath, undefined, scannedFields);
               },
               // The general command is the one place a project is picked.
               { chooseProject: true }
@@ -373,6 +378,17 @@ export default class ProjectsPlusPlugin extends Plugin {
         }
 
         return false;
+      },
+    });
+
+    this.addCommand({
+      id: "fill-note-with-scanner",
+      name: t("note-scanner.title"),
+      checkCallback: checking => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file || file.extension !== "md") return false;
+        if (!checking) openNoteScanner(this.app, { file, isWritable: () => true });
+        return true;
       },
     });
 
@@ -633,6 +649,7 @@ export default class ProjectsPlusPlugin extends Plugin {
    * you've allocated in the onload method.
    */
   onunload(): void {
+    closeNoteScanner(this.app);
     if (this.unsubscribeSettings) {
       this.unsubscribeSettings();
     }
@@ -677,6 +694,11 @@ export default class ProjectsPlusPlugin extends Plugin {
     if (this.fileSystemWatcher) {
       delete this.fileSystemWatcher;
     }
+  }
+
+  private addNoteScannerItem(menu: import("obsidian").Menu, file: TFile) {
+    menu.addItem(item => item.setTitle(get(i18n).t("note-scanner.title")).setIcon("scan-line")
+      .onClick(() => openNoteScanner(this.app, { file, isWritable: () => true })));
   }
 
   /**
