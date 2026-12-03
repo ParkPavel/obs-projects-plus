@@ -41,7 +41,7 @@ New-note destination precedence is explicit choice, project default, plugin defa
 
 Bind an Agenda reminder to the selected date property and calendar time zone. A date-only value needs an explicit time. To share a reminder, the user saves a versioned `pp_reminder` property to the event note. The rule holds a stable ID, revision, change token and either a fixed time or the event field mapping and lead time. The device subscribes from the note and keeps delivery history and subscription state locally. Copying or importing a note does not subscribe any device.
 
-Rescheduling or cancelling saves a new revision. Before delivering, the device re-reads the note. A missing rule, older revision or different change token at the same revision pauses delivery. Cancellation is stored as a revision so devices can observe it when the file syncs. A disconnected device can still act on its last synced version. Missed reminders appear in the in-app centre. Delivery while Obsidian is closed requires a native integration.
+Rescheduling or cancelling saves a new revision. Before delivering, the device re-reads the note. A missing rule, older revision or different change token at the same revision pauses delivery. If a synced note is deleted, the device retains the paused subscription and resumes it when the same rule returns at the original path. Cancellation is stored as a revision so devices can observe it when the file syncs. A disconnected device can still act on its last synced version. Missed reminders appear in the in-app centre. Delivery while Obsidian is closed requires a native integration.
 
 | Channel | Feasibility check |
 | --- | --- |

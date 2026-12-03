@@ -146,3 +146,55 @@ it("reads a synced cancellation at delivery time even before Obsidian reports a 
     jest.useRealTimers();
   }
 });
+
+it("pauses a shared rule through file replacement and ignores metadata from the removed file", async () => {
+  jest.useFakeTimers();
+  jest.mocked(saveAppLocal).mockClear();
+  try {
+    const start = Date.now();
+    const path = "Sync/Shared.md";
+    const id = "00000000-0000-4000-8000-000000000001";
+    const change = "00000000-0000-4000-8000-000000000002";
+    const original = { path, at: start + 5000, state: "scheduled", shared: { id, revision: 1, change: id } };
+    const oldFile = Object.assign(Object.create(TFile.prototype) as object, { path, name: "Shared.md" });
+    const replacement = Object.assign(Object.create(TFile.prototype) as object, { path, name: "Shared.md" });
+    let currentFile: object | null = oldFile;
+    const removed: ((file: { path: string }) => void)[] = [];
+    const changed: ((file: object, data: string) => void)[] = [];
+    const stored = () => JSON.parse(jest.mocked(saveAppLocal).mock.lastCall?.[1] ?? "[]") as unknown;
+    const noteWith = (rule: object) => JSON.stringify({ [SHARED_REMINDER_KEY]: JSON.stringify(rule) });
+    const next = { version: 1, id, revision: 2, change, kind: "fixed", at: start + 20000 };
+    const note = noteWith(next);
+    jest.mocked(loadAppLocal).mockImplementation(key => key === "local-reminders.v1" ? JSON.stringify([
+      original, { path: "Sync/Local.md", at: start + 5000, state: "scheduled" },
+    ]) : null);
+    installReminders({
+      app: {
+        workspace: { containerEl: document.body },
+        vault: {
+          on: (event: string, callback: (file: { path: string }) => void) => { if (event === "delete") removed.push(callback); },
+          getAbstractFileByPath: (value: string) => value === path ? currentFile : null,
+          read: jest.fn(() => Promise.resolve(note)),
+        },
+        metadataCache: { on: (_event: string, callback: (file: object, data: string) => void) => changed.push(callback) },
+      },
+      registerInterval: jest.fn(), registerDomEvent: jest.fn(), registerEvent: jest.fn(), register: jest.fn(),
+    } as unknown as Plugin);
+    currentFile = null;
+    removed[0]?.({ path: "Sync" });
+    expect(stored()).toEqual([{ ...original, sharedIssue: "missing" }]);
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(stored()).toEqual([{ ...original, sharedIssue: "missing" }]);
+    currentFile = replacement;
+    changed[0]?.(replacement, noteWith({ ...next, id: change }));
+    changed[0]?.(oldFile, note);
+    expect(stored()).toEqual([{ ...original, sharedIssue: "missing" }]);
+    changed[0]?.(replacement, note);
+    const restored = { ...original, at: next.at, shared: { id, revision: 2, change } };
+    expect(stored()).toEqual([restored]);
+    await jest.advanceTimersByTimeAsync(15000);
+    expect(stored()).toEqual([{ ...restored, state: "due" }]);
+  } finally {
+    jest.useRealTimers();
+  }
+});

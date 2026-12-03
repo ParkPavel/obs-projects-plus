@@ -52,6 +52,7 @@
             "receipt-json-input": "电子收据 JSON",
             "receipt-file": "电子收据",
             "receipt-qr-mismatch": "电子收据与扫描的二维码不匹配。",
+            "receipt-note-mismatch": "此笔记包含另一张收据的凭证信息。请打开另一篇笔记。",
             "receipt-file-invalid": "请使用包含商品明细且不超过 2 MB 的受支持收据 JSON。",
             "receipt-items": "明细数 · {{count}}",
             "receipt-total-mismatch": "明细合计 {{items}} ₽，收据总额 {{receipt}} ₽。请核对折扣或调整。",

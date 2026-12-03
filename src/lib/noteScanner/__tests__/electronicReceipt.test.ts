@@ -1,4 +1,4 @@
-import { appendReceiptTable, decodeElectronicReceipt, MAX_RECEIPT_JSON_BYTES, parseElectronicReceiptJson, receiptTable, sameFiscalReceipt, updateScannedDraft } from "../electronicReceipt";
+import { appendReceiptTable, decodeElectronicReceipt, MAX_RECEIPT_JSON_BYTES, parseElectronicReceiptJson, receiptIdentityConflicts, receiptTable, sameFiscalReceipt, updateScannedDraft } from "../electronicReceipt";
 import { parseScannedCode } from "../scannedCode";
 
 const source = {
@@ -56,6 +56,15 @@ it("escapes table content and appends a receipt no more than once", () => {
   expect(inserted).toContain("Soup &#124; &#60;script&#62; &#91;&#91;image&#93;&#93;");
   expect(inserted).toContain("1.25 | 140.00 | 174.00");
   expect(appendReceiptTable(inserted, table)).toBe(inserted);
+});
+
+it("accepts an empty or compatible partial note but rejects an existing fiscal identity from another receipt", () => {
+  const receipt = decodeElectronicReceipt(source)!;
+  expect(receiptIdentityConflicts({ receipt_document: "0023" }, receipt.fields)).toBe(false);
+  expect(receiptIdentityConflicts({ receipt_drive: "", receipt_sign: null, receipt_total: 99 }, receipt.fields)).toBe(false);
+  expect(receiptIdentityConflicts({ ...receipt.fields, receipt_sign: "4820" }, receipt.fields)).toBe(true);
+  expect(receiptIdentityConflicts({ receipt_drive: "0000000000000002" }, receipt.fields)).toBe(true);
+  expect(receiptIdentityConflicts({ receipt_document: ["23", "24"] }, receipt.fields)).toBe(true);
 });
 
 it("adds or removes receipt items when the draft's fiscal fields already match", () => {

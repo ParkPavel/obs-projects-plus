@@ -102,6 +102,16 @@ function canonicalId(value: unknown): string | undefined {
   return value.replace(/^0+(?=\d)/, "");
 }
 
+export function receiptIdentityConflicts(current: Readonly<Record<string, unknown>>, incoming: ScanFields): boolean {
+  return ["receipt_drive", "receipt_document", "receipt_sign"].some(key => {
+    const previous = current[key];
+    if (previous === undefined || previous === null || previous === "") return false;
+    if (key === "receipt_drive") return previous !== incoming[key];
+    const id = canonicalId(previous);
+    return id === undefined || id !== canonicalId(incoming[key]);
+  });
+}
+
 export function sameFiscalReceipt(first: Readonly<Record<string, unknown>>, second: ScanFields): boolean {
   const doc = canonicalId(second["receipt_document"]), sign = canonicalId(second["receipt_sign"]);
   return doc !== undefined && sign !== undefined && first["receipt_drive"] === second["receipt_drive"] &&

@@ -8,7 +8,7 @@ import { settings } from "src/lib/stores/settings";
 import { toNumber } from "src/lib/engine/numeric";
 import { productCatalogueAllowed } from "src/lib/noteScanner/cataloguePreference";
 import { decodeProductCatalogue, localProductFields, portionNutrition, productRequestUrl } from "src/lib/noteScanner/productCatalogue";
-import { MAX_RECEIPT_JSON_BYTES, parseElectronicReceiptJson, receiptTable, sameFiscalReceipt, updateScannedDraft, type ElectronicReceipt } from "src/lib/noteScanner/electronicReceipt";
+import { MAX_RECEIPT_JSON_BYTES, parseElectronicReceiptJson, receiptIdentityConflicts, receiptTable, sameFiscalReceipt, updateScannedDraft, type ElectronicReceipt } from "src/lib/noteScanner/electronicReceipt";
 import { createTransferLayout, ProjectTransferModal } from "src/ui/projectFiles/transferModal";
 import TextField from "src/ui/components/fields/TextField.svelte";
 import ScanFileButton from "./ScanFileButton.svelte";
@@ -37,6 +37,12 @@ export function closeNoteScanner(app: App) {
 
 function t(key: string, options: Record<string, string> = {}) {
   return get(i18n).t(`note-scanner.${key}`, options);
+}
+
+function scanTargetConflict(code: ScannedCode, current: Readonly<Record<string, unknown>>): string | undefined {
+  if (code.kind === "receipt") return receiptIdentityConflicts(current, code.fields) ? "receipt-note-mismatch" : undefined;
+  const gtin = current["product_gtin"];
+  return !isEmptyScanField(gtin) && gtin !== code.fields["product_gtin"] ? "product-target-mismatch" : undefined;
 }
 
 class NoteScannerModal extends ProjectTransferModal {
@@ -409,9 +415,9 @@ class NoteScannerModal extends ProjectTransferModal {
       if (!this.canWrite()) throw new Error("Scanner target unavailable");
       const current = await this.loadCurrent();
       if (!this.alive || session !== this.previewSession) return false;
-      if (code.kind === "product" && !isEmptyScanField(current["product_gtin"]) &&
-          current["product_gtin"] !== code.fields["product_gtin"]) {
-        this.report("product-target-mismatch");
+      const conflict = scanTargetConflict(code, current);
+      if (conflict) {
+        this.report(conflict);
         return false;
       }
       const product = code.kind === "product" ? remote ?? this.findLocalProduct(code, current) : undefined;
@@ -453,7 +459,7 @@ class NoteScannerModal extends ProjectTransferModal {
           apply.setDisabled(true);
           toggles.forEach(toggle => { toggle?.setDisabled(true); });
           try {
-            if (!await this.apply([...selected], session, selectedSection?.())) {
+            if (!await this.apply(code, [...selected], session, selectedSection?.())) {
               this.report("receipt-save-fields");
               apply.setDisabled(false);
               toggles.forEach(toggle => { toggle?.setDisabled(false); });
@@ -482,7 +488,7 @@ class NoteScannerModal extends ProjectTransferModal {
     }
   }
 
-  private async apply(changes: ScanChange[], session: number, section?: ScanDraft["section"] | null) {
+  private async apply(code: ScannedCode, changes: ScanChange[], session: number, section?: ScanDraft["section"] | null) {
     if (!this.canWrite() || session !== this.previewSession) throw new Error("Scanner target unavailable");
     const patch: ScanFields = Object.fromEntries(changes.map(({ key, after }) => [key, after]));
     if ("accept" in this.target) {
@@ -494,7 +500,8 @@ class NoteScannerModal extends ProjectTransferModal {
     await createFrontmatterWriter(this.app).setFields(this.target.file, patch, {
       retry: 0,
       validate: current => {
-        if (!this.canWrite() || session !== this.previewSession || !scanChangesStillApply(changes, current, this.schemas())) {
+        if (!this.canWrite() || session !== this.previewSession || !scanChangesStillApply(changes, current, this.schemas()) ||
+            scanTargetConflict(code, current)) {
           throw new Error("Scanner preview expired");
         }
       },

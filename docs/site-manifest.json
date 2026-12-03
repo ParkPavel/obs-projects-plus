@@ -109,11 +109,11 @@
     },
     {
       "name": "read/architecture-3.7.4-ru.html",
-      "sha256": "da65b7f9c7c03036b8cc96722a4cee96479740ceb99bc3b3813f706aba749199"
+      "sha256": "eced0aed677dda850ae938f6738a99b9f837815dc8160179c1b145c153acfd3d"
     },
     {
       "name": "read/architecture-3.7.4.html",
-      "sha256": "4dfced36ab8db778062a79f2e09a9285ee24ac9811653203f3f2fba71da360b8"
+      "sha256": "369638294f663fbb63da977348d4b1601e2dca2e4f1132cb56357acacd8aba7a"
     },
     {
       "name": "read/architecture-en.html",
@@ -301,7 +301,7 @@
     },
     {
       "name": "search-index.json",
-      "sha256": "06befc932918aeea69f4fd274b9616488dfb66ebe556e70734902cf95526e81d"
+      "sha256": "73281d5d23c7cde2c98e01a381091e1e2e9bebb9b506edb5b4238462365a9476"
     },
     {
       "name": ".nojekyll",

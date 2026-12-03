@@ -52,6 +52,7 @@
             "receipt-json-input": "JSON електронного чека",
             "receipt-file": "Електронний чек",
             "receipt-qr-mismatch": "Електронний чек не збігається з відсканованим QR.",
+            "receipt-note-mismatch": "У нотатці вказано реквізити іншого чека. Відкрийте іншу нотатку.",
             "receipt-file-invalid": "Використайте підтримуваний JSON чека з позиціями розміром до 2 МБ.",
             "receipt-items": "Позицій · {{count}}",
             "receipt-total-mismatch": "Сума позицій {{items}} ₽, підсумок чека {{receipt}} ₽. Перевірте знижки чи коригування.",

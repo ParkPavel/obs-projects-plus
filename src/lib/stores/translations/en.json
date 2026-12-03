@@ -52,6 +52,7 @@
             "receipt-json-input": "Electronic receipt JSON",
             "receipt-file": "Electronic receipt",
             "receipt-qr-mismatch": "The electronic receipt does not match the scanned QR code.",
+            "receipt-note-mismatch": "This note contains details from another receipt. Open a different note.",
             "receipt-file-invalid": "Use a supported receipt JSON with items, up to 2 MB.",
             "receipt-items": "Items · {{count}}",
             "receipt-total-mismatch": "Item sum {{items}} ₽, receipt total {{receipt}} ₽. Check discounts or adjustments.",

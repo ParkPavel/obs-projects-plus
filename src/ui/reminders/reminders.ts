@@ -177,6 +177,7 @@ class Reminders {
   eventChanged(file: TFile, data: string): void {
     const rule = this.records.find(row => row.path === file.path);
     if (!rule?.event && !rule?.shared) return;
+    if (this.app.vault.getAbstractFileByPath(file.path) !== file) return;
     this.replaceEvent(rule, this.reconcileFromNote(rule, data, Date.now()));
   }
 
@@ -219,8 +220,17 @@ class Reminders {
   }
 
   removeTree(path: string): void {
-    const rows = this.records.filter(row => row.path !== path && !row.path.startsWith(path + "/"));
-    if (rows.length !== this.records.length) this.save(rows);
+    const rows = this.records.flatMap(row => {
+      if (row.path !== path && !row.path.startsWith(path + "/")) return [row];
+      if (!row.shared) return [];
+      // A sync transport can delete a file before placing its replacement.
+      // Retain the subscription so a restored rule can resume by ID.
+      if (row.sharedIssue === "cancelled") return [row];
+      return [reconcileSharedReminder(row, {}, Date.now())];
+    });
+    if (rows.length === this.records.length && rows.every((row, index) => row === this.records[index])) return;
+    this.save(rows);
+    this.dialog?.refreshCentre();
   }
 
   rename(before: string, after: string): void {
