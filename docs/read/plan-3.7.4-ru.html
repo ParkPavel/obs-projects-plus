@@ -9,7 +9,7 @@
 <body data-prefix="../" data-language="ru"><a class="skip-link" href="#main">К содержимому</a>
 <header class="site-header"><a class="wordmark" href="../index.html" aria-label="Projects Plus"><span class="brand-icon" aria-hidden="true">P<span>+</span></span>Projects Plus</a>
 <nav aria-label="Основная навигация"><a href="../index.html#ideas">Сад идей</a><a href="../read/user-guide.html">Документация</a><a href="../index.html#screenshots">Скриншоты</a><a class="nav-support" href="https://web.tribute.tg/d/Sh6">♡ Поддержать</a><a class="language" href="../read/plan-3.7.4.html" hreflang="en">English</a><a class="nav-github" href="https://github.com/ParkPavel/obs-projects-plus">GitHub ↗</a></nav></header>
-<main id="main" class="doc-layout"><aside class="doc-sidebar"><a href="../index.html">← Все возможности</a><strong>На этой странице</strong><nav aria-label="На этой странице"><a href="#цель">Цель</a><a href="#сканер-чеков-и-продуктов">Сканер чеков и продуктов</a><a href="#два-разных-уровня">Два разных уровня</a><a href="#контракты-данных">Контракты данных</a><a href="#напоминания-и-доставка">Напоминания и доставка</a><a href="#этапы-и-критерии-перехода">Этапы и критерии перехода</a></nav></aside><article class="doc-article"><p class="doc-version">Документация исходного кода; установленный выпуск может отличаться.</p><h1 id="план-374-сканер-виджеты-и-уведомления">План 3.7.4 · Сканер, виджеты и уведомления</h1>
+<main id="main" class="doc-layout"><aside class="doc-sidebar"><a href="../index.html">← Все возможности</a><strong>На этой странице</strong><nav aria-label="На этой странице"><a href="#цель">Цель</a><a href="#сканер-чеков-и-продуктов">Сканер чеков и продуктов</a><a href="#два-разных-уровня">Два разных уровня</a><a href="#контракты-данных">Контракты данных</a><a href="#напоминания-и-доставка">Напоминания и доставка</a><a href="#этапы-и-критерии-перехода">Этапы и критерии перехода</a><a href="#единый-ручной-прогон">Единый ручной прогон</a></nav></aside><article class="doc-article"><p class="doc-version">Документация исходного кода; установленный выпуск может отличаться.</p><h1 id="план-374-сканер-виджеты-и-уведомления">План 3.7.4 · Сканер, виджеты и уведомления</h1>
 <p><a href="../read/plan-3.7.4.html">English</a> · <a href="../read/roadmap-ru.html">План развития</a> · <a href="../read/plan-3.7.3-ru.html">Основа 3.7.3</a></p>
 <p><a href="../read/architecture-3.7.4-ru.html">Архитектура точек входа, настроек и платформ</a></p>
 <p>Статус: <strong>план исследования после выпуска 3.7.3</strong>. Поддержку каждой платформы уточним по результатам прототипов.</p>
@@ -87,6 +87,40 @@
 </tr>
 </tbody></table>
 <p>Решение о системных виджетах и напоминаниях принимается после W0/N1. Объём сканера определяется отдельно по результатам S0–S3. Системная интеграция через приложение-компаньон требует отдельного решения.</p>
+<h3 id="платформенные-требования-к-системному-прототипу">Платформенные требования к системному прототипу</h3>
+<table>
+<thead>
+<tr>
+<th>ОС</th>
+<th>Виджет</th>
+<th>Расписание вне Obsidian</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Windows</td>
+<td>Панели Windows нужен поставщик из упакованного Win32-приложения или PWA. <a href="https://learn.microsoft.com/en-us/windows/apps/develop/widgets/widget-providers">Поставщики виджетов</a></td>
+<td>Системное приложение может запланировать уведомление и снять его по идентификатору. Microsoft указывает пятиминутное окно доставки, поэтому проверка после выключения ПК обязательна для заявления о доставке. <a href="https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/app-notifications-scheduled">Планирование уведомлений</a></td>
+</tr>
+<tr>
+<td>iOS, macOS</td>
+<td>WidgetKit регистрирует расширение в составе приложения. <a href="https://developer.apple.com/documentation/widgetkit/creating-a-widget-extension">Расширение WidgetKit</a></td>
+<td>Нативное приложение передаёт запрос в UserNotifications. Нужно проверить разрешение, отмену по идентификатору и доставку при закрытом приложении. <a href="https://developer.apple.com/documentation/usernotifications/scheduling-a-notification-locally-from-your-app">Локальные уведомления Apple</a></td>
+</tr>
+<tr>
+<td>Android</td>
+<td>Виджет создаёт провайдер приложения, зарегистрированный в манифесте. <a href="https://developer.android.com/develop/ui/views/appwidgets">Виджеты Android</a></td>
+<td>Точные сигналы через AlarmManager зависят от разрешений и состояния устройства. <a href="https://developer.android.com/develop/background-work/services/alarms">Планирование сигналов Android</a></td>
+</tr>
+</tbody></table>
+<p>Общий вход в заметку из будущего системного интерфейса можно строить на <code>obsidian://open</code>, используя установленное хранилище и актуальный путь заметки. При переименовании нужен свежий снимок или отдельное разрешение цели по стабильному ID. Таймеры текущего плагина принадлежат Obsidian и очищаются при выгрузке. Для проверки текущей сборки применимы краткая Agenda и доставка внутри работающего Obsidian, включая проверочный баннер на ПК. <a href="https://obsidian.md/help/uri">Obsidian URI</a> · <a href="https://docs.obsidian.md/plugins/guides/lifecycle-management">Жизненный цикл плагина</a></p>
+<h2 id="единый-ручной-прогон">Единый ручной прогон</h2>
+<p>Ручной прогон выполняется на одном кандидате после автоматических проверок и сверки ZIP. В одном тестовом хранилище используем одну покупку и один календарь, синхронизируемые между ПК и телефоном. В протокол включаем только сценарии, требующие камеры, системного интерфейса или фактической синхронизации.</p>
+<ol>
+<li>Проверить сканирование чека и продукта на телефоне, выбор изображения на ПК, отказ в доступе к камере и ручной ввод. Применить найденные поля, импортировать позиции электронного чека, повторить импорт и проверить заметку.</li>
+<li>Из Agenda открыть и перенести событие, которое занимает несколько дней. В краткой панели оно должно появляться в каждый день своего диапазона. Проверить открытие заметки и колокольчик до и после смены проекта.</li>
+<li>Подключить общее напоминание на обоих устройствах. Проверить перенос и отмену после синхронизации и удаление только на одном устройстве. На ПК проверить системный баннер при открытом Obsidian.</li>
+<li>Для функций, добавленных до сборки кандидата, включить новые сценарии в тот же протокол. Для каждой пары «функция и платформа» записать результат и точный шаг при сбое.</li>
+</ol>
 <p class="doc-source"><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/docs/plan-3.7.4-RU.md">Исходник страницы ↗</a></p></article></main>
 <footer class="site-footer"><a class="wordmark" href="../index.html">Projects Plus</a><p>Открытый проект Park Pavel. Основан на Obsidian Projects Маркуса Олссона.</p><div><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/LICENSE">Apache-2.0</a><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/NOTICE">Attribution</a><a href="https://web.tribute.tg/d/Sh6">♡ Поддержать проект</a><a href="https://github.com/ParkPavel/obs-projects-plus/issues">Обратная связь</a></div></footer>
 <aside class="search-panel" aria-label="Поиск по документации"><label for="doc-search">Поиск по документации</label><div class="search-input-wrap"><input id="doc-search" type="search" placeholder="Поиск…" autocomplete="off" aria-controls="search-results"><kbd>/</kbd></div><ul id="search-results" hidden></ul><p id="search-status" role="status" aria-live="polite" data-empty="Ничего не найдено. Попробуйте «календарь», «formula» или «источник»."></p></aside>

@@ -8,6 +8,15 @@ Downloadable versions and their publication dates are listed in
 The version in [manifest.json](https://github.com/ParkPavel/obs-projects-plus/blob/main/manifest.json) identifies this source tree; it does not
 mean that a new release has been published.
 
+## 3.7.4 — in development
+
+- Scan from note actions or the new-note form. Read receipt QR and EAN/UPC codes from the camera, a photo or typed input.
+- Import items from electronic receipt JSON with fiscal detail matching and an explicit totals discrepancy message.
+- Look up products in the vault or on demand in Open Food Facts. Calculate serving nutrition when the source provides values per 100 g or 100 mL.
+- Open the source note from the compact Agenda. Reminders follow rescheduled events and can sync through the note after explicit opt-in on each device.
+
+Reminders are delivered while Obsidian is open. OS widgets, delivery after closing Obsidian and automatic item lookup from a receipt QR are still open. [3.7.4 plan](docs/plan-3.7.4.md)
+
 ## 3.7.3
 
 - Visible configuration copies, immutable snapshots and optional outbound synchronization; data.json remains authoritative.

@@ -1,4 +1,4 @@
-import type { ScanFields } from "./scannedCode";
+import type { ScanDraft, ScanFields } from "./scannedCode";
 
 interface ReceiptItem {
   name: string;
@@ -91,6 +91,15 @@ export function sameFiscalReceipt(first: Readonly<Record<string, unknown>>, seco
     canonicalId(first["receipt_sign"]) === sign &&
     first["receipt_operation"] === second["receipt_operation"] &&
     first["receipt_total"] === second["receipt_total"];
+}
+
+export function updateScannedDraft(
+  draft: ScanDraft, patch: ScanFields, receipt?: ScanDraft["section"] | null,
+): ScanDraft | undefined {
+  const fields = { ...draft.fields, ...patch };
+  if (receipt && !sameFiscalReceipt(fields, receipt.fields)) return undefined;
+  const section = receipt === undefined ? draft.section : receipt;
+  return section && sameFiscalReceipt(fields, section.fields) ? { fields, section } : { fields };
 }
 
 export function receiptTable(receipt: ElectronicReceipt, headings: readonly [string, string, string, string]): string {

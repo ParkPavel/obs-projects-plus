@@ -1,4 +1,4 @@
-import { appendReceiptTable, decodeElectronicReceipt, receiptTable, sameFiscalReceipt } from "../electronicReceipt";
+import { appendReceiptTable, decodeElectronicReceipt, receiptTable, sameFiscalReceipt, updateScannedDraft } from "../electronicReceipt";
 import { parseScannedCode } from "../scannedCode";
 
 const source = {
@@ -38,4 +38,16 @@ it("escapes table content and appends a receipt no more than once", () => {
   expect(inserted).toContain("Soup &#124; &#60;script&#62; &#91;&#91;image&#93;&#93;");
   expect(inserted).toContain("1.25 | 140.00 | 174.00");
   expect(appendReceiptTable(inserted, table)).toBe(inserted);
+});
+
+it("adds or removes receipt items when the draft's fiscal fields already match", () => {
+  const receipt = decodeElectronicReceipt(source)!;
+  const section = { fields: receipt.fields, markdown: receiptTable(receipt, ["Item", "Quantity", "Price", "Total"]) };
+  const draft = { fields: { ...receipt.fields, product_gtin: "4006381333931" } };
+  const updated = updateScannedDraft(draft, {}, section)!;
+  expect(updated).toEqual({ ...draft, section });
+  expect(updateScannedDraft(updated, {}, null)).toEqual(draft);
+  expect(updateScannedDraft(updated, { product_brand: "Brand" })?.section).toEqual(section);
+  expect(updateScannedDraft(updated, { receipt_sign: "8" })?.section).toBeUndefined();
+  expect(updateScannedDraft(draft, { receipt_sign: "8" }, section)).toBeUndefined();
 });

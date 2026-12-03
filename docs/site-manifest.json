@@ -61,11 +61,11 @@
     },
     {
       "name": "read/changelog.html",
-      "sha256": "96d860cf0d9a6a84695023476696fe4241bd81eb9c11df29d2093e063a8cf58e"
+      "sha256": "65d2bbbd8a78fd04fd813f7799979ad35185aaeb3ac90f599f8fe68499af96f7"
     },
     {
       "name": "read/changelog-ru.html",
-      "sha256": "b2a974a37150451d772112faec64719d96bed0cc6218c6cdc7a2ef6a7a65fc15"
+      "sha256": "f72da1bd85f561e7a944777360b4daa2dfc52e12e658330891d9766550580c03"
     },
     {
       "name": "read/roadmap.html",
@@ -109,11 +109,11 @@
     },
     {
       "name": "read/architecture-3.7.4-ru.html",
-      "sha256": "455915d8c68c0ec741248d52148e9d77d2858790e6c980c000bbe1dd5f74bc59"
+      "sha256": "da65b7f9c7c03036b8cc96722a4cee96479740ceb99bc3b3813f706aba749199"
     },
     {
       "name": "read/architecture-3.7.4.html",
-      "sha256": "2994a512e82391816bf1981603cc83697e7600d6eb9a9a10fec444ace8dcda1f"
+      "sha256": "4dfced36ab8db778062a79f2e09a9285ee24ac9811653203f3f2fba71da360b8"
     },
     {
       "name": "read/architecture-en.html",
@@ -157,7 +157,7 @@
     },
     {
       "name": "read/plan-3.7.4-ru.html",
-      "sha256": "714d1f514dca8406238dd36b176ae758b11b14a97c358e22c5e5575c578ebd7a"
+      "sha256": "7d0833b4a62736f9ea6dc9049a62a9c44aa83bd24e09cf23189d97b91270174f"
     },
     {
       "name": "read/plan-3.7.4-scanner-ru.html",
@@ -301,7 +301,7 @@
     },
     {
       "name": "search-index.json",
-      "sha256": "f1dd95f243b37451ddd92bfe04b0890dc3e95b7b751eda2904bbbdbf32f21399"
+      "sha256": "9d46bd6d9d6d55018c58d9ebbc057749ff5f50bfb54bfe2c8e53caf3f05960cb"
     },
     {
       "name": ".nojekyll",
