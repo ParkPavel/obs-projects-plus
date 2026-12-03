@@ -157,7 +157,7 @@
     },
     {
       "name": "read/plan-3.7.4-ru.html",
-      "sha256": "7d0833b4a62736f9ea6dc9049a62a9c44aa83bd24e09cf23189d97b91270174f"
+      "sha256": "754403cd5c9705121b70acb4e507745abd0f11f5a7db09a5eff1f166b3585b7b"
     },
     {
       "name": "read/plan-3.7.4-scanner-ru.html",
@@ -169,7 +169,7 @@
     },
     {
       "name": "read/plan-3.7.4.html",
-      "sha256": "cffbaf2d441e6b45f3d0cc67dddd6f5e17c22e37a707d4664cb0f3c25e37e296"
+      "sha256": "76e177b85f2cc6ae69cde62eb6328bad9cb370795064b52b5c139dec3c409383"
     },
     {
       "name": "read/project-management-ux-3.7.3-ru.html",
@@ -301,7 +301,7 @@
     },
     {
       "name": "search-index.json",
-      "sha256": "dd1432044656ea232a31a1766cdb33cf2a3f1be2c207c18094996b1ef493eb78"
+      "sha256": "06befc932918aeea69f4fd274b9616488dfb66ebe556e70734902cf95526e81d"
     },
     {
       "name": ".nojekyll",
