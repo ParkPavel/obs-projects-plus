@@ -48,9 +48,11 @@
         },
         "note-scanner": {
             "choose-json": "Выбрать JSON чека",
+            "receipt-paste": "Вставить JSON чека",
+            "receipt-json-input": "JSON электронного чека",
             "receipt-file": "Электронный чек",
-            "receipt-qr-mismatch": "Файл и отсканированный QR относятся к разным чекам.",
-            "receipt-file-invalid": "Файл не содержит поддерживаемый кассовый чек с позициями.",
+            "receipt-qr-mismatch": "Электронный чек не совпадает с отсканированным QR.",
+            "receipt-file-invalid": "Используйте поддерживаемый JSON чека с позициями размером до 2 МБ.",
             "receipt-items": "Позиций · {{count}}",
             "receipt-total-mismatch": "Сумма позиций {{items}} ₽, итог чека {{receipt}} ₽. Проверьте скидки и корректировки.",
             "receipt-item-name": "Позиция",

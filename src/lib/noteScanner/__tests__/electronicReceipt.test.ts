@@ -1,4 +1,4 @@
-import { appendReceiptTable, decodeElectronicReceipt, receiptTable, sameFiscalReceipt, updateScannedDraft } from "../electronicReceipt";
+import { appendReceiptTable, decodeElectronicReceipt, MAX_RECEIPT_JSON_BYTES, parseElectronicReceiptJson, receiptTable, sameFiscalReceipt, updateScannedDraft } from "../electronicReceipt";
 import { parseScannedCode } from "../scannedCode";
 
 const source = {
@@ -19,6 +19,24 @@ it("parses OFD JSON without rounding the source values or altering the reported 
   expect(receipt?.items[0]?.quantity).toBe(1.25);
   expect(receipt?.itemTotal).toBe(17400);
   expect(decodeElectronicReceipt({ receipt: source })).toEqual(receipt);
+});
+
+it("imports the documented response envelope, rejecting errors and incompatible shapes", () => {
+  const wrapped = { code: 1, data: { json: source, externalMetadata: "ignored" } };
+  const receipt = parseElectronicReceiptJson(`\uFEFF${JSON.stringify(wrapped)}`)!;
+  expect(receipt).toEqual(decodeElectronicReceipt(source));
+  expect(decodeElectronicReceipt({ ...source, ...wrapped, code: 401 })).toBeUndefined();
+  expect(decodeElectronicReceipt({ data: wrapped.data })).toBeUndefined();
+  expect(decodeElectronicReceipt({ code: 1, data: { json: [] } })).toBeUndefined();
+  expect(decodeElectronicReceipt({ code: 1, data: { json: { ...source, items: [] } } })).toBeUndefined();
+  const different = decodeElectronicReceipt({ code: 1, data: { json: { ...source, fiscalSign: 999 } } })!;
+  expect(sameFiscalReceipt(receipt.fields, different.fields)).toBe(false);
+});
+
+it("bounds pasted JSON by UTF-8 size and handles malformed input", () => {
+  expect(parseElectronicReceiptJson("{broken")).toBeUndefined();
+  expect(parseElectronicReceiptJson(JSON.stringify({ ...source, ignored: "я".repeat(MAX_RECEIPT_JSON_BYTES / 2) }))).toBeUndefined();
+  expect(parseElectronicReceiptJson(JSON.stringify(source))?.items).toHaveLength(1);
 });
 
 it("rejects malformed rows and reconciles padded QR identifiers without replacing wall time", () => {

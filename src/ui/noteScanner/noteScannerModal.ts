@@ -8,7 +8,7 @@ import { settings } from "src/lib/stores/settings";
 import { toNumber } from "src/lib/engine/numeric";
 import { productCatalogueAllowed } from "src/lib/noteScanner/cataloguePreference";
 import { decodeProductCatalogue, localProductFields, portionNutrition, productRequestUrl } from "src/lib/noteScanner/productCatalogue";
-import { decodeElectronicReceipt, receiptTable, sameFiscalReceipt, updateScannedDraft, type ElectronicReceipt } from "src/lib/noteScanner/electronicReceipt";
+import { MAX_RECEIPT_JSON_BYTES, parseElectronicReceiptJson, receiptTable, sameFiscalReceipt, updateScannedDraft, type ElectronicReceipt } from "src/lib/noteScanner/electronicReceipt";
 import { createTransferLayout, ProjectTransferModal } from "src/ui/projectFiles/transferModal";
 import TextField from "src/ui/components/fields/TextField.svelte";
 import ScanFileButton from "./ScanFileButton.svelte";
@@ -83,6 +83,7 @@ class NoteScannerModal extends ProjectTransferModal {
           this.camera?.stop();
           upceSetting.settingEl.hidden = this.kind !== "product";
           receiptSetting.settingEl.hidden = this.kind !== "receipt";
+          pasteReceipt.hidden = this.kind !== "receipt";
         });
     });
     new Setting(body).setName(t("camera")).setDesc(t("camera-description"))
@@ -102,8 +103,24 @@ class NoteScannerModal extends ProjectTransferModal {
     const receiptSetting = new Setting(body).setName(t("receipt-file"));
     this.receiptButton = new ScanFileButton({
       target: receiptSetting.controlEl,
-      props: { label: t("choose-json"), accept: ".json,application/json", onSelect: (file: File) => { void this.readReceipt(file); } },
+      props: { label: t("choose-json"), accept: ".json,application/json", onSelect: (file: File) => {
+        void this.readReceipt(() => file.size <= MAX_RECEIPT_JSON_BYTES ? file.text() : "");
+      } },
     });
+    const pasteReceipt = body.createEl("details", { cls: "ppp-transfer-disclosure" });
+    pasteReceipt.createEl("summary", { text: t("receipt-paste") });
+    let receiptInput: import("obsidian").TextAreaComponent;
+    new Setting(pasteReceipt).setName(t("receipt-json-input")).addTextArea(input => {
+      receiptInput = input;
+      input.inputEl.setAttribute("aria-label", t("receipt-json-input"));
+      input.inputEl.maxLength = MAX_RECEIPT_JSON_BYTES;
+      input.inputEl.spellcheck = false;
+    }).addButton(button => button.setButtonText(t("inspect")).onClick(() => {
+      const submitted = receiptInput.getValue();
+      void this.readReceipt(() => submitted).then(ok => {
+        if (ok && receiptInput.getValue() === submitted) receiptInput.setValue("");
+      });
+    }));
 
     let manual = "";
     let upce = false;
@@ -218,25 +235,26 @@ class NoteScannerModal extends ProjectTransferModal {
     return get(settings).projects.map(project => project.fieldConfig);
   }
 
-  private async readReceipt(file: File) {
+  private async readReceipt(loadText: () => string | Promise<string>): Promise<boolean> {
+    if (!this.alive || this.kind !== "receipt") return false;
     this.camera?.stop();
     const reference = this.receiptReference;
     this.clearPreview();
     const request = this.previewSession;
     try {
-      if (file.size > 2 * 1024 * 1024) throw new Error("Receipt file exceeds size limit");
-      const input: unknown = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
-      if (!this.alive || this.previewSession !== request) return;
-      const receipt = decodeElectronicReceipt(input);
+      const input = await loadText();
+      if (!this.alive || this.previewSession !== request) return false;
+      const receipt = parseElectronicReceiptJson(input);
       if (!receipt) throw new Error("Invalid receipt data");
       if (reference && !sameFiscalReceipt(reference, receipt.fields)) {
         this.report("receipt-qr-mismatch");
-        return;
+        return false;
       }
       const fields = { ...receipt.fields, ...reference };
-      await this.showPreview({ kind: "receipt", fields }, undefined, receipt);
+      return await this.showPreview({ kind: "receipt", fields }, undefined, receipt);
     } catch {
       if (this.alive && request === this.previewSession) this.report("receipt-file-invalid");
+      return false;
     }
   }
 
@@ -383,18 +401,18 @@ class NoteScannerModal extends ProjectTransferModal {
     }
   }
 
-  private async showPreview(code: ScannedCode, remote?: ScanFields, receipt?: ElectronicReceipt) {
+  private async showPreview(code: ScannedCode, remote?: ScanFields, receipt?: ElectronicReceipt): Promise<boolean> {
     this.clearPreview();
     if (code.kind === "receipt" && !receipt) this.receiptReference = code.fields;
     const session = this.previewSession;
     try {
       if (!this.canWrite()) throw new Error("Scanner target unavailable");
       const current = await this.loadCurrent();
-      if (!this.alive || session !== this.previewSession) return;
+      if (!this.alive || session !== this.previewSession) return false;
       if (code.kind === "product" && !isEmptyScanField(current["product_gtin"]) &&
           current["product_gtin"] !== code.fields["product_gtin"]) {
         this.report("product-target-mismatch");
-        return;
+        return false;
       }
       const product = code.kind === "product" ? remote ?? this.findLocalProduct(code, current) : undefined;
       const { changes, blocked } = planScanChanges({ ...code.fields, ...product }, current, this.schemas());
@@ -405,7 +423,7 @@ class NoteScannerModal extends ProjectTransferModal {
       if (blocked.length) this.preview.createEl("p", { text: t("blocked", { fields: blocked.map(key => t(`fields.${key}`)).join(", ") }) });
       if (!changes.length && !selectedSection) {
         this.preview.createEl("p", { text: t("no-changes") });
-        return;
+        return true;
       }
       const selected = new Set(changes.filter(change => isEmptyScanField(change.before)));
       let busy = false;
@@ -457,8 +475,10 @@ class NoteScannerModal extends ProjectTransferModal {
         };
         apply.setButtonText(t("apply")).setCta().setDisabled(selected.size === 0 && !selectedSection).onClick(() => void applySelected());
       });
+      return true;
     } catch {
       if (this.alive && session === this.previewSession) this.report("target-unavailable");
+      return false;
     }
   }
 

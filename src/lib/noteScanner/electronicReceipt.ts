@@ -14,6 +14,8 @@ export interface ElectronicReceipt {
   itemTotal: number;
 }
 
+export const MAX_RECEIPT_JSON_BYTES = 2 * 1024 * 1024;
+
 function object(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value) ?
     value as Record<string, unknown> : undefined;
@@ -42,7 +44,14 @@ function readItem(value: unknown): ReceiptItem | undefined {
 }
 
 export function decodeElectronicReceipt(value: unknown): ElectronicReceipt | undefined {
-  const root = object(value);
+  const source = object(value);
+  if (!source) return;
+  const data = object(source["data"]);
+  const envelope = (Object.hasOwn(source, "code") && Object.hasOwn(source, "data")) ||
+    (data !== undefined && Object.hasOwn(data, "json"));
+  if (envelope && source["code"] !== 1) return;
+  const root = envelope ? object(data?.["json"]) : source;
+  if (!root) return;
   const document = object(root?.["document"]);
   const receipt = object(document?.["receipt"] ?? root?.["receipt"] ?? root);
   if (!receipt) return;
@@ -77,6 +86,15 @@ export function decodeElectronicReceipt(value: unknown): ElectronicReceipt | und
   const shop = receipt["user"];
   if (typeof shop === "string" && shop.trim() && shop.length <= 512) fields["receipt_merchant"] = shop.trim();
   return { fields, items, total, itemTotal };
+}
+
+export function parseElectronicReceiptJson(input: string): ElectronicReceipt | undefined {
+  if (input.length > MAX_RECEIPT_JSON_BYTES || new TextEncoder().encode(input).byteLength > MAX_RECEIPT_JSON_BYTES) return;
+  try {
+    return decodeElectronicReceipt(JSON.parse(input.replace(/^\uFEFF/, "")) as unknown);
+  } catch {
+    return undefined;
+  }
 }
 
 function canonicalId(value: unknown): string | undefined {

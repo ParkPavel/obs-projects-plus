@@ -48,9 +48,11 @@
         },
         "note-scanner": {
             "choose-json": "Choose receipt JSON",
+            "receipt-paste": "Paste receipt JSON",
+            "receipt-json-input": "Electronic receipt JSON",
             "receipt-file": "Electronic receipt",
-            "receipt-qr-mismatch": "The file and scanned QR belong to different receipts.",
-            "receipt-file-invalid": "This file is not a supported fiscal receipt with items.",
+            "receipt-qr-mismatch": "The electronic receipt does not match the scanned QR code.",
+            "receipt-file-invalid": "Use a supported receipt JSON with items, up to 2 MB.",
             "receipt-items": "Items · {{count}}",
             "receipt-total-mismatch": "Item sum {{items}} ₽, receipt total {{receipt}} ₽. Check discounts or adjustments.",
             "receipt-item-name": "Item",

@@ -48,9 +48,11 @@
         },
         "note-scanner": {
             "choose-json": "选择收据 JSON",
+            "receipt-paste": "粘贴收据 JSON",
+            "receipt-json-input": "电子收据 JSON",
             "receipt-file": "电子收据",
-            "receipt-qr-mismatch": "文件和已扫描的二维码属于不同收据。",
-            "receipt-file-invalid": "此文件不包含受支持且带明细的财政收据。",
+            "receipt-qr-mismatch": "电子收据与扫描的二维码不匹配。",
+            "receipt-file-invalid": "请使用包含商品明细且不超过 2 MB 的受支持收据 JSON。",
             "receipt-items": "明细数 · {{count}}",
             "receipt-total-mismatch": "明细合计 {{items}} ₽，收据总额 {{receipt}} ₽。请核对折扣或调整。",
             "receipt-item-name": "商品",
