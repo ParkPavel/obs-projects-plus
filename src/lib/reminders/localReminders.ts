@@ -11,6 +11,7 @@ export interface LocalReminder {
   unavailable?: true;
   shared?: SharedReminderRevision;
   sharedIssue?: SharedReminderIssue;
+  calendar?: string;
 }
 
 export function readReminders(stored: string | null): LocalReminder[] {
@@ -20,12 +21,13 @@ export function readReminders(stored: string | null): LocalReminder[] {
     if (!Array.isArray(parsed)) return [];
     const valid = (parsed as unknown[]).filter((row): row is LocalReminder => {
       if (!row || typeof row !== "object") return false;
-      const { path, at, state, event, unavailable, shared, sharedIssue } = row as Partial<LocalReminder>;
+      const { path, at, state, event, unavailable, shared, sharedIssue, calendar } = row as Partial<LocalReminder>;
       return typeof path === "string" && path.length > 0 && typeof at === "number" &&
         Number.isSafeInteger(at) && at > 0 && at <= 8640000000000000 &&
         (state === "scheduled" || state === "due" || state === "missed") &&
         (event === undefined || validEventBinding(event)) && (unavailable === undefined || unavailable === true && event !== undefined) &&
         (shared === undefined || validSharedRevision(shared)) &&
+        (calendar === undefined || typeof calendar === "string" && calendar.length <= 512 && event !== undefined && shared === undefined) &&
         (sharedIssue === undefined || shared !== undefined && ["missing", "conflict", "cancelled"].includes(sharedIssue));
     });
     return [...new Map(valid.map(rule => [rule.path, rule])).values()].slice(0, 500);

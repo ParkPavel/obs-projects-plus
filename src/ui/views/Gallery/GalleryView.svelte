@@ -24,7 +24,7 @@
   import GalleryCard from "./components/Card/GalleryCard.svelte";
   import type { GalleryConfig } from "./types";
   import type { FilterCondition, ProjectDefinition } from "src/settings/settings";
-  import { getFilterValuesFromConditions } from "src/lib/helpers";
+  import { getFilterValuesFromConditions, writableNoteSuggestions, type SuggestedNoteProperties } from "src/lib/helpers";
   import GalleryOptionsProvider from "./GalleryOptionsProvider.svelte";
   import { coverOf } from "./gallery";
   import GalleryCardPanel from "./components/CardPanel/GalleryCardPanel.svelte";
@@ -149,8 +149,9 @@
     addingRecord = false;
   }
 
-  async function saveNewRecord(name: string, templatePath: string, noteProject: ProjectDefinition) {
-    const filterValues = getFilterValuesFromConditions(filterConditions);
+  $: suggestions = writableNoteSuggestions(getFilterValuesFromConditions(filterConditions), fields);
+
+  async function saveNewRecord(name: string, templatePath: string, noteProject: ProjectDefinition, filterValues: SuggestedNoteProperties = suggestions) {
     await api.addRecord(
       createDataRecord(name, noteProject, Object.keys(filterValues).length > 0 ? filterValues : undefined),
       fields,
@@ -285,7 +286,7 @@
           {#if groupIndex === lastOpen && hiddenCount === 0}
           {#if canCreate}
             {#if addingRecord}
-              <NoteDraft {project} onSave={saveNewRecord} onCancel={cancelAddRecord} />
+              <NoteDraft {project} {suggestions} onSave={saveNewRecord} onCancel={cancelAddRecord} />
             {:else}
               <IconButton
                 icon="plus"
@@ -310,7 +311,7 @@
     {#if canCreate && addOutsideGrid}
       {#if addingRecord}
         <div class="ppp-gallery-add">
-          <NoteDraft {project} onSave={saveNewRecord} onCancel={cancelAddRecord} />
+          <NoteDraft {project} {suggestions} onSave={saveNewRecord} onCancel={cancelAddRecord} />
         </div>
       {:else}
         <div class="ppp-gallery-add">
@@ -333,7 +334,7 @@
         <span class="ppp-gallery-empty-hint">{$i18n.t("views.gallery.empty-hint", { defaultValue: "Create a note to get started" })}</span>
         {#if canCreate}
           {#if addingRecord}
-            <NoteDraft {project} onSave={saveNewRecord} onCancel={cancelAddRecord} />
+            <NoteDraft {project} {suggestions} onSave={saveNewRecord} onCancel={cancelAddRecord} />
           {:else}
             <IconButton
               icon="plus"

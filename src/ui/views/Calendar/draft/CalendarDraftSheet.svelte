@@ -13,6 +13,9 @@
    * cancels. A refusal is shown here and every value stays for another try.
    */
   import dayjs from "dayjs";
+  import type { App } from "obsidian";
+  import type { DataField } from "src/lib/dataframe/dataframe";
+  import type { DateFormatConfig } from "src/settings/v3/settings";
   import { onDestroy, onMount } from "svelte";
   import { Icon } from "obsidian-svelte";
   import { i18n } from "src/lib/stores/i18n";
@@ -24,7 +27,11 @@
   import { isMobile } from "src/lib/stores/ui";
   import DateField from "src/ui/components/fields/DateField.svelte";
   import { isImeKey, recordImeCompositionEnd } from "src/ui/components/fields/draftController";
-  import { conflictingDraftFields, draftNeedsSeparateEnd, hasComputedDraftTime, draftFileName, type CalendarDraft, type CalendarDraftController } from "./calendarDraft";
+  import { reminderLeadTimes, validReminderMinutes } from "src/lib/reminders/eventTime";
+  import { toNumber } from "src/lib/engine/numeric";
+  import CalendarDraftProperties from "./CalendarDraftProperties.svelte";
+  import NoteSuggestions from "src/ui/components/NoteSuggestions.svelte";
+  import { conflictingDraftFields, draftNeedsSeparateEnd, hasComputedDraftTime, draftFileName, suggestedDraftFields, type CalendarDraft, type CalendarDraftController } from "./calendarDraft";
 
   export let controller: CalendarDraftController;
   export let templates: readonly string[] = [];
@@ -38,10 +45,15 @@
   /** Where focus goes when the form closes with focus inside it. */
   export let returnFocus: HTMLElement | null = null;
   export let onConfirm: () => void;
+  export let reminderLeadMinutes: number | null | undefined = undefined;
+  export let host: App | undefined = undefined;
+  export let fields: readonly DataField[] = [];
+  export let dateFormat: DateFormatConfig | undefined = undefined;
 
   const uid = `ppp-draft-sheet-${++instances}`;
   let rootEl: HTMLElement | null = null;
   let nameField: TextField | null = null;
+  let customFields: CalendarDraftProperties | null = null;
   let startField: DateField | null = null, endField: DateField | null = null;
   let composing = false, alive = true;
   // The text in the name and icon fields; the draft takes it on commit, and ✓
@@ -77,6 +89,8 @@
     : readonlyTime ? $i18n.t("views.calendar.draft.computed-time") : "";
   $: problem = mappingProblem || (draft ? nameProblem(draftFileName({ ...draft, name: typedName }, untitled)) : "");
   $: computed = draft ? computedOf(draft) : [];
+  $: suggestions = draft ? suggestedDraftFields(draft) : [];
+  $: canChooseReminder = !!draft && draft.hasTime && draft.mapping.start !== "name" && !readonlyTime;
   $: writable = (name: string | undefined) => !!name && !computed.includes(name);
   $: inheritedDone = !!draft?.templatePath && !!draft.mapping.check
     && draft.prefill[draft.mapping.check] === undefined && !draft.edited.includes("done");
@@ -108,6 +122,7 @@
 
   function confirm(): void {
     if (!alive || composing || !draft || state.saving || problem) return;
+    if (customFields && !customFields.canSubmit()) return;
     const startValid = startField?.commitDraft(), endValid = endField?.commitDraft();
     if (!startValid || !endValid) return;
     controller.edit({
@@ -423,6 +438,27 @@
       {/if}
     </div>
 
+    {#if canChooseReminder || validReminderMinutes(reminderLeadMinutes)}
+      <label class="ppp-draft-sheet__field">
+        <span class="ppp-draft-sheet__caption">{$i18n.t("reminders.calendar-default")}</span>
+        <select value={String(draft.reminder)} disabled={state.saving} on:change={(event) => {
+          const value = event.currentTarget.value;
+          const lead = toNumber(value);
+          if (value === "view" || value === "off") controller.edit({ reminder: value });
+          else if (validReminderMinutes(lead)) controller.edit({ reminder: lead });
+        }}>
+          <option value="view">{$i18n.t("reminders.calendar-use-rule")}</option>
+          <option value="off">{$i18n.t("reminders.calendar-off")}</option>
+          {#each reminderLeadTimes as minutes}
+            <option value={String(minutes)} disabled={!canChooseReminder}>{minutes === 0 ? $i18n.t("reminders.calendar-at-start") : $i18n.t("reminders.calendar-lead", { minutes })}</option>
+          {/each}
+        </select>
+      </label>
+    {/if}
+    <NoteSuggestions entries={suggestions} excluded={draft.skippedPrefill} disabled={state.saving} toggle={controller.toggleSuggestedField} />
+    {#if host}
+      <CalendarDraftProperties bind:this={customFields} {host} {controller} {fields} {dateFormat} />
+    {/if}
     {#if draft.templatePath}
       <p class="ppp-draft-sheet__hint">{$i18n.t("views.calendar.draft.template-hint")}</p>
     {/if}

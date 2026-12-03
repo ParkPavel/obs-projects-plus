@@ -38,6 +38,25 @@ function waitForPermission() {
   return allow;
 }
 
+it("switches to the selected camera, stops the previous track and tolerates a rejected focus hint", async () => {
+  const first = mediaStream();
+  const next = mediaStream();
+  const applyConstraints = jest.fn().mockRejectedValue(new Error("not available"));
+  Object.assign(next.track, { getCapabilities: () => ({ focusMode: ["continuous"] }), applyConstraints });
+  Object.assign(next.stream, { getVideoTracks: () => [next.track] });
+  const front = { kind: "videoinput", deviceId: "front", label: "Front" };
+  const rear = { kind: "videoinput", deviceId: "rear", label: "Rear" };
+  Object.assign(navigator.mediaDevices, { enumerateDevices: jest.fn().mockResolvedValue([front, rear, { kind: "audioinput", deviceId: "mic" }]) });
+  getUserMedia.mockResolvedValueOnce(first.stream).mockResolvedValueOnce(next.stream);
+  await expect(camera.start(() => false)).resolves.toBe(true);
+  await expect(camera.devices()).resolves.toEqual([front, rear]);
+  await expect(camera.start(() => false, "rear")).resolves.toBe(true);
+  expect(getUserMedia).toHaveBeenLastCalledWith({ audio: false, video: { deviceId: { exact: "rear" } } });
+  expect(first.track.stop).toHaveBeenCalledTimes(1);
+  expect(applyConstraints).toHaveBeenCalledWith({ advanced: [{ focusMode: "continuous" }] });
+  expect(unavailable).not.toHaveBeenCalled();
+});
+
 it("ignores duplicate starts during permission and continues after the permission prompt returns focus", async () => {
   const allow = waitForPermission();
   const { track, stream } = mediaStream();

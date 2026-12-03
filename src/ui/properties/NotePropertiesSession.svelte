@@ -67,6 +67,7 @@
   import { createUsedValuesCache } from "./usedValuesCache";
   import { openNoteScanner } from "src/ui/noteScanner/noteScannerModal";
   import { openNoteReminder } from "src/ui/reminders/reminders";
+  import { isValidPath } from "src/lib/obsidian";
   import { templateFoldersOf } from "src/lib/suggestions/valueSuggestions";
   import {
     dateToCellText,
@@ -109,6 +110,11 @@
   let overlay: NoteOverlay = EMPTY_OVERLAY;
   let showHidden = false;
   let collapsed = false;
+  let noteNameField: TextField | null = null;
+  let editingNoteName = false;
+  let noteNameDraft = "";
+  let noteNameError = "";
+  let savingNoteName = false;
   let editingKey: string | null = null;
   let editingType: PropertyType | null = null;
   let editError: string | null = null;
@@ -732,6 +738,40 @@
     openContextMenu(ownedMenu(items), event.currentTarget as HTMLElement, app);
   }
 
+  async function beginNoteRename(): Promise<void> {
+    if (readonly || !isCurrent()) return;
+    noteNameDraft = file.basename;
+    noteNameError = "";
+    editingNoteName = true;
+    await tick();
+    noteNameField?.select();
+  }
+
+  async function saveNoteName(): Promise<void> {
+    if (savingNoteName || readonly || !isCurrent() || noteNameField?.isComposing()) return;
+    const name = noteNameDraft.trim();
+    if (name === file.basename) { editingNoteName = false; return; }
+    if (!name || name.startsWith(".") || /[\\/:*?"<>|\u0000-\u001f]|\.$/.test(name) ||
+      /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name) || !isValidPath(name)) {
+      noteNameError = t("note-rename.invalid");
+      return;
+    }
+    const separator = ownerPath.lastIndexOf("/");
+    const destination = ownerPath.slice(0, separator + 1) + name + "." + file.extension;
+    savingNoteName = true;
+    try {
+      const applied = await persist(async (ownerApp, target) => {
+        if (!isCurrent() || ownerApp.vault.getAbstractFileByPath(ownerPath) !== target) return false;
+        const existing = ownerApp.vault.getAbstractFileByPath(destination);
+        if (existing && existing !== target) return false;
+        await ownerApp.fileManager.renameFile(target, destination);
+        return true;
+      });
+      if (applied) editingNoteName = false;
+      else if (isCurrent()) noteNameError = t("note-rename.failed");
+    } finally { savingNoteName = false; }
+  }
+
   function blockMenu(event: MouseEvent): void {
     event.preventDefault();
     event.stopPropagation();
@@ -749,6 +789,11 @@
         },
       },
       {
+        title: t("note-rename.title"),
+        icon: "pencil",
+        onClick: () => void beginNoteRename(),
+      },
+      {
         title: t("note-scanner.title"),
         icon: "scan-line",
         onClick: () => scanNote(anchor),
@@ -757,7 +802,7 @@
         title: t("reminders.edit"),
         icon: "bell",
         onClick: () => {
-          if (isCurrent()) openNoteReminder(app, file);
+          if (isCurrent()) openNoteReminder(app, file, undefined, () => isCurrent() && !readonly);
         },
       },
       {
@@ -874,6 +919,26 @@
       ><Icon name="more-horizontal" size="sm" /></button>
     </div>
   </header>
+
+  {#if editingNoteName && !readonly}
+    <TextField
+      bind:this={noteNameField}
+      value={file.basename}
+      ariaLabel={t("note-rename.title")}
+      error={Boolean(noteNameError)}
+      disabled={savingNoteName}
+      on:input={(event) => { noteNameDraft = event.detail; noteNameError = ""; }}
+      on:commit={(event) => { if (event.detail.reason === "enter") void saveNoteName(); }}
+      on:cancel={() => { editingNoteName = false; }}
+    />
+    <div class="ppp-note-props__head-actions">
+      <button type="button" disabled={savingNoteName} on:click={() => { editingNoteName = false; }}>{t("common.cancel")}</button>
+      <button type="button" class="mod-cta" disabled={savingNoteName} on:click={() => void saveNoteName()}>{t("modals.note.edit.save")}</button>
+    </div>
+    {#if noteNameError}
+      <div class="ppp-note-props__error" role="alert">{noteNameError}</div>
+    {/if}
+  {/if}
 
   {#if !collapsed}
     <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->

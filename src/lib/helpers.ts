@@ -217,6 +217,16 @@ export function getFilterValuesFromConditions(
   return Object.fromEntries(values);
 }
 
+export type SuggestedNoteProperties = Record<string, string | number | boolean>;
+
+export function writableNoteSuggestions(
+  suggestions: SuggestedNoteProperties, fields: readonly DataField[],
+): SuggestedNoteProperties {
+  const protectedFields = new Set(fields.filter(field => field.derived || field.identifier).map(field => field.name));
+  return Object.fromEntries(Object.entries(suggestions).filter(([name]) =>
+    name.trim() && !/^(?:name$|path$|id$|pp_|\$|__proto__$|constructor$|prototype$)/i.test(name) && !protectedFields.has(name)));
+}
+
 /**
  * w4-p03 (N14) — the enabled conditions every record of the view must meet:
  * those of an «and», nested groups included. An «or» of two or more parts

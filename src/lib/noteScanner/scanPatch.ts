@@ -8,6 +8,7 @@ export interface ScanChange {
   key: string;
   before: PriorValue;
   after: ScanValue;
+  expectedType?: string;
 }
 
 export function isEmptyScanField(value: unknown): value is null | undefined | "" {
@@ -18,14 +19,16 @@ export function planScanChanges(
   fields: ScanFields,
   current: Readonly<Record<string, unknown>>,
   schemas: readonly Record<string, FieldConfig>[],
+  mappedTypes: Readonly<Record<string, string>> = {},
 ): { changes: ScanChange[]; blocked: string[] } {
   const types = readPropertyTypes(current);
   const changes: ScanChange[] = [];
   const blocked: string[] = [];
   for (const [key, after] of Object.entries(fields)) {
     const before = Object.hasOwn(current, key) ? current[key] : undefined;
-    const expected = key === "receipt_date" ? "datetime" :
-      key === "product_retrieved" ? "date" : key === "product_source" ? "url" : typeof after;
+    const explicitType = Object.hasOwn(mappedTypes, key) ? mappedTypes[key] : undefined;
+    const expected = explicitType ?? (key === "receipt_date" ? "datetime" :
+      key === "product_retrieved" ? "date" : key === "product_source" ? "url" : typeof after);
     const compatibleType = (type: string | undefined) => !type || type === expected ||
       (typeof after === "string" && type === "string");
     if (!compatibleType(types[key]) || schemas.some(schema => {
@@ -36,7 +39,7 @@ export function planScanChanges(
       continue;
     }
     if (Object.is(before, after)) continue;
-    changes.push({ key, before: before as PriorValue, after });
+    changes.push({ key, before: before as PriorValue, after, ...(explicitType && { expectedType: explicitType }) });
   }
   return { changes, blocked };
 }
@@ -46,7 +49,8 @@ export function scanChangesStillApply(
   current: Readonly<Record<string, unknown>>,
   schemas: readonly Record<string, FieldConfig>[],
 ): boolean {
-  const checked = planScanChanges(Object.fromEntries(changes.map(({ key, after }) => [key, after])), current, schemas);
+  const mappedTypes = Object.fromEntries(changes.flatMap(({ key, expectedType }) => expectedType ? [[key, expectedType]] : []));
+  const checked = planScanChanges(Object.fromEntries(changes.map(({ key, after }) => [key, after])), current, schemas, mappedTypes);
   return checked.blocked.length === 0 && changes.every(({ key, before, after }) =>
     Object.is(current[key], before) || Object.is(current[key], after));
 }

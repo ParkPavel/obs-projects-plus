@@ -32,6 +32,7 @@
   import TableScrollFrame from "./TableScrollFrame.svelte";
   import { isRowDriving } from "./tableRowOps";
   import { bindTableCreation, tableCreationContext } from "./tableCreation";
+  import { getFilterValuesFromConditions, writableNoteSuggestions } from "src/lib/helpers";
   import { openTableRowMenu, setupTableRelation } from "./tableInteractions";
   import { applySortPatch, applyHidePatch, applyCalculatePatch, applyWidthPatch, applyGroupPatch, toggleGroupCollapsed, optionPools, applyFreezePatch } from "./tableHeaderOps";
   import {
@@ -94,6 +95,7 @@
   onDestroy(editing.destroy);
   $: editing.refresh(api, fields, sourceProjectId ?? project?.id, readonly);
   $: createRow = bindTableCreation(project, fields, api, creationConditions);
+  $: suggestions = writableNoteSuggestions(getFilterValuesFromConditions(creationConditions), fields);
   $: createContext = tableCreationContext(project, sourceProjectId, fields, creationConditions, readonly, api);
   $: columns = buildColumns(fields, config);
   // F2.4: live resize preview overrides one column width until commit.
@@ -232,7 +234,7 @@
         {/if}
       {/each}
       {#if !readonly && project}
-        <TableNewRow openSignal={newRowSignal} contextKey={createContext} save={createRow} />
+        <TableNewRow openSignal={newRowSignal} contextKey={createContext} save={createRow} {suggestions} />
       {/if}
       {#if showFooter}
         <span class="ppp-t2-footer-spacer" />

@@ -63,7 +63,7 @@
   import NoteDraft from "src/ui/components/NoteDraft.svelte";
   import { creationContextKey } from "src/ui/utils/creationContext";
   import { createDataRecord } from "src/lib/dataApi";
-  import { getFilterValuesFromConditions, prefillConditions } from "src/lib/helpers";
+  import { getFilterValuesFromConditions, prefillConditions, writableNoteSuggestions, type SuggestedNoteProperties } from "src/lib/helpers";
   import { settings } from "src/lib/stores/settings";
   import type { ViewDefinition } from "src/settings/base/settings";
   import { isRenderableTab, linkTab, resolveTabView, scopeTabFrame, sortTabRecords, unlinkTab } from "./linkedView";
@@ -373,11 +373,12 @@
   async function saveFirstRecord(
     name: string,
     templatePath: string,
-    targetProject: ProjectDefinition
+    targetProject: ProjectDefinition,
+    approved: SuggestedNoteProperties = firstRecordSuggestions,
   ): Promise<void> {
     if (!alive || !firstRecordDraftOpen || readonly || sourceReadOnly) return;
     const version = firstRecordVersion;
-    await api.addRecord(createDataRecord(name, targetProject, getFilterValuesFromConditions(creationConditions)), JSON.parse(JSON.stringify(fields)) as DataField[], templatePath);
+    await api.addRecord(createDataRecord(name, targetProject, approved), JSON.parse(JSON.stringify(fields)) as DataField[], templatePath);
     if (alive && firstRecordVersion === version) closeFirstRecordDraft();
   }
 
@@ -441,6 +442,7 @@
   // board does, instead of a fixed «no sort, no filter» and an identity sort.
   $: viewFrame = tabScope.frame;
   $: creationConditions = [...prefillConditions(subFilter), ...tabScope.filterConditions];
+  $: firstRecordSuggestions = writableNoteSuggestions(getFilterValuesFromConditions(creationConditions), fields);
   $: getRecord = (id: string) => viewFrame.records.find((r) => r.id === id);
   $: tabSort = resolvedTab?.sort;
   $: sortRecords = (records: ReadonlyArray<DataRecord>): DataRecord[] => sortTabRecords(records, tabSort);
@@ -723,6 +725,7 @@
               {#key firstRecordVersion}
               <NoteDraft
                 {project}
+                suggestions={firstRecordSuggestions}
                 onSave={saveFirstRecord}
                 onCancel={closeFirstRecordDraft}
               />

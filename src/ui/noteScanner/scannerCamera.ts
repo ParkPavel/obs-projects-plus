@@ -29,30 +29,41 @@ export class ScannerCamera {
 
   private onFocus = () => { this.blurred = false; };
 
-  async start(scan: () => boolean): Promise<void> {
-    if (this.disposed || this.pending) return;
+  get active(): boolean { return this.pending || Boolean(this.stream); }
+
+  async devices(): Promise<MediaDeviceInfo[]> {
+    try {
+      const devices = await this.view?.navigator.mediaDevices?.enumerateDevices?.();
+      return this.disposed ? [] : devices?.filter(device => device.kind === "videoinput" && device.deviceId) ?? [];
+    } catch { return []; }
+  }
+
+  async start(scan: () => boolean, deviceId?: string): Promise<boolean> {
+    if (this.disposed || this.pending) return false;
     this.stop();
     const view = this.view;
     if (!view?.navigator.mediaDevices?.getUserMedia || this.document.hidden) {
       this.unavailable();
-      return;
+      return false;
     }
     const generation = this.generation;
     this.blurred = false;
     this.pending = true;
     try {
-      const stream = await view.navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" } } });
+      const video = deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: "environment" } };
+      const stream = await view.navigator.mediaDevices.getUserMedia({ audio: false, video });
       if (generation !== this.generation || this.document.hidden || this.blurred) {
         stream.getTracks().forEach(track => track.stop());
         if (generation === this.generation) this.unavailable();
-        return;
+        return false;
       }
       this.stream = stream;
       stream.getTracks().forEach(track => track.addEventListener("ended", this.onEnded));
+      for (const track of stream.getVideoTracks?.() ?? []) this.focusContinuously(track);
       this.video.srcObject = stream;
       this.video.hidden = false;
       await this.video.play();
-      if (generation !== this.generation) return;
+      if (generation !== this.generation) return false;
       this.interval = view.setInterval(() => {
         if (this.video.readyState < 2) return;
         try {
@@ -61,11 +72,22 @@ export class ScannerCamera {
           this.onEnded();
         }
       }, 280);
+      return true;
     } catch {
       if (generation === this.generation) this.onEnded();
+      return false;
     } finally {
       if (generation === this.generation) this.pending = false;
     }
+  }
+
+  private focusContinuously(track: MediaStreamTrack): void {
+    try {
+      const capabilities = track.getCapabilities?.() as (MediaTrackCapabilities & { focusMode?: string[] }) | undefined;
+      if (!capabilities?.focusMode?.includes("continuous")) return;
+      const focus = { focusMode: "continuous" } as MediaTrackConstraintSet & { focusMode: string };
+      void track.applyConstraints({ advanced: [focus] }).catch(() => undefined);
+    } catch { /* Focus is optional and must not interrupt capture. */ }
   }
 
   private onEnded = () => {

@@ -5,7 +5,7 @@ import RGBLuminanceSource from "@zxing/library/cjs/core/RGBLuminanceSource";
 import HybridBinarizer from "@zxing/library/cjs/core/common/HybridBinarizer";
 import MultiFormatUPCEANReader from "@zxing/library/cjs/core/oned/MultiFormatUPCEANReader";
 import QRCodeReader from "@zxing/library/cjs/core/qrcode/QRCodeReader";
-import { parseScannedCode, type ScanKind } from "src/lib/noteScanner/scannedCode";
+import { parseScannedCode, type ScanMode } from "src/lib/noteScanner/scannedCode";
 
 const hints = new Map([[DecodeHintType.TRY_HARDER, true]]);
 
@@ -13,7 +13,7 @@ export function createScanImageReader(canvas: HTMLCanvasElement) {
   const context = canvas.getContext("2d", { willReadFrequently: true });
   const qr = new QRCodeReader();
   const product = new MultiFormatUPCEANReader();
-  return (kind: ScanKind, input: HTMLVideoElement | HTMLImageElement, rotate = false) => {
+  return (kind: ScanMode, input: HTMLVideoElement | HTMLImageElement, rotate = false) => {
     if (!context) return;
     const isVideo = "videoWidth" in input;
     const width = isVideo ? input.videoWidth : input.naturalWidth;
@@ -35,12 +35,18 @@ export function createScanImageReader(canvas: HTMLCanvasElement) {
       gray[i] = ((pixels[offset] ?? 0) + 2 * (pixels[offset + 1] ?? 0) + (pixels[offset + 2] ?? 0)) >> 2;
     }
     const bitmap = new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(gray, canvas.width, canvas.height)));
-    let decoded;
-    try {
-      decoded = (kind === "receipt" ? qr : product).decode(bitmap, isVideo ? undefined : hints);
-    } catch {
-      return;
+    if (kind !== "product") {
+      try {
+        const receipt = parseScannedCode("receipt", qr.decode(bitmap, isVideo ? undefined : hints).getText());
+        if (receipt) return receipt;
+      } catch { /* Continue with the product decoder in automatic mode. */ }
     }
-    return parseScannedCode(kind, decoded.getText(), decoded.getBarcodeFormat() === BarcodeFormat.UPC_E);
+    if (kind !== "receipt") {
+      try {
+        const decoded = product.decode(bitmap, isVideo ? undefined : hints);
+        return parseScannedCode("product", decoded.getText(), decoded.getBarcodeFormat() === BarcodeFormat.UPC_E);
+      } catch { /* No supported barcode in this frame. */ }
+    }
+    return undefined;
   };
 }

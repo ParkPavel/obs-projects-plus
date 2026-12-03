@@ -12,7 +12,7 @@
     type DataRecord,
   } from "src/lib/dataframe/dataframe";
   import { updateRecordValues } from "src/lib/datasources/helpers";
-  import { formatDateForProject, getFilterValuesFromConditions } from "src/lib/helpers";
+  import { formatDateForProject, getFilterValuesFromConditions, writableNoteSuggestions } from "src/lib/helpers";
   import { i18n } from "src/lib/stores/i18n";
   import { app } from "src/lib/stores/obsidian";
   import { activateRecord, openRecord, modeFromNewLeaf } from "src/lib/record/openRecord";
@@ -47,7 +47,8 @@
   import YearHeatmap from "./components/Calendar/YearHeatmap.svelte";
   import { ErrorBoundary } from "src/ui/components/ErrorBoundary";
   import AgendaSidebar from "./components/Timeline/AgendaSidebar.svelte";
-  import { openNoteReminder } from "src/ui/reminders/reminders";
+  import { openNoteReminder, setDraftReminder } from "src/ui/reminders/reminders";
+  import { calendarEventReminderMapping } from "./calendarReminderRules";
   import { DayPopup } from "./components/DayPopup";
   import { DuplicatePopup } from "./components/DuplicatePopup";
   import type { CalendarConfig, ProcessedCalendarData, ProcessedRecord } from "./types";
@@ -1636,7 +1637,7 @@
       durationMinutes: creationDurationOf(config),
       name: initialNoteName(project, startTime ? { date, time: startTime } : { date }),
       templatePath: project.templates.at(0) ?? "",
-      prefill: getFilterValuesFromConditions(filterConditions),
+      prefill: writableNoteSuggestions(getFilterValuesFromConditions(filterConditions), fields),
       mapping: draftMap,
     });
   }
@@ -1651,7 +1652,18 @@
     if (dataReadOnly || readonly) return;
     if (draftState.draft?.owner !== draftOwner) return;
     const result = await draftCtl.confirm(
-      ({ name, templatePath, values, defaults }) => api.addRecord(createDataRecord(name, project, values), fields, templatePath, undefined, defaults),
+      async ({ name, templatePath, values, defaults }, draft) => {
+        const host = get(app);
+        const record = createDataRecord(name, project, values);
+        const format = project.dateFormat?.writeFormat;
+        const mapping = calendarEventReminderMapping(record, {
+          ...config, startDateField: draft.mapping.start, startTimeField: draft.mapping.startTime,
+        }, fields, format);
+        await api.addRecord(record, fields, templatePath, undefined, defaults);
+        if (draft.reminder === "view") return;
+        const saved = await setDraftReminder(host, record.id, draft.reminder, mapping).catch(() => false);
+        if (!saved) new Notice(get(i18n).t("reminders.draft-reminder-error"));
+      },
       dayjs(),
       get(i18n).t("modals.note.create.untitled")
     );
@@ -1692,16 +1704,10 @@
   function handleAgendaReminder(id: string) {
     const host = get(app);
     const file = host.vault.getAbstractFileByPath(id);
-    if (!(file instanceof TFile) || file.extension !== "md") return;
-    const key = config?.startDateField ?? dateField?.name ?? endDateField?.name;
-    const time = config?.startTimeField ?? "startTime";
-    const format = project.dateFormat?.writeFormat;
-    openNoteReminder(host, file, key && key !== "name" ? {
-      dateField: key,
-      timeField: time,
-      timezone: timezoneValue === "local" ? Intl.DateTimeFormat().resolvedOptions().timeZone : timezoneValue,
-      ...(format && { writeFormat: format }),
-    } : undefined);
+    const record = agendaSidebarRecords.find(row => row.id === id);
+    if (!(file instanceof TFile) || file.extension !== "md" || !record) return;
+    const mapping = calendarEventReminderMapping(record, config, fields, project.dateFormat?.writeFormat);
+    openNoteReminder(host, file, mapping ?? null, () => !dataReadOnly && !readonly);
   }
   
   /**
@@ -2015,6 +2021,7 @@
         dateField={dateField?.name}
         dateMapping={agendaDateMapping}
         timeField={config?.startTimeField}
+        endTimeField={config?.endTimeField}
         {colorField}
         checkField={booleanField?.name}
         timezone={timezoneValue}
@@ -2039,6 +2046,10 @@
       controller={draftCtl}
       templates={project.templates}
       statusOptions={draftStatusOptions}
+      reminderLeadMinutes={config?.reminderLeadMinutes}
+      host={$app}
+      {fields}
+      dateFormat={project.dateFormat}
       {embedded}
       nameProblem={(fileName) => noteNameProblem($app, project, fileName)}
       autoFocus={!isMobile}

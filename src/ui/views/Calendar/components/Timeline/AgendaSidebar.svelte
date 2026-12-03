@@ -49,6 +49,7 @@
   export let endDateField: string | undefined = undefined;
   export let dateMapping: CalendarDateMapping | undefined = undefined;
   export let timeField: string | undefined = undefined;
+  export let endTimeField: string | undefined = undefined;
   export let colorField: string | undefined = undefined;
   export let checkField: string | undefined = undefined;
   export let timezone: string = 'local';
@@ -272,6 +273,7 @@
   interface AgendaFields {
     dates: CalendarDateMapping;
     preferredDate: string | undefined;
+    endTime: string | undefined;
     title: string | undefined;
     time: string | undefined;
     color: string | undefined;
@@ -352,8 +354,8 @@
       let timeDisplay = allDayTime;
       let isAllDay = true;
       
-      if (mapping.time) {
-        const extracted = extractTimeWithPriority(record, mapping.time);
+      if (date) {
+        const extracted = extractTimeWithPriority(record, (!startDate && mapping.endTime) || mapping.time);
         if (extracted) {
           const parts = extracted.split(':').map(Number);
           const h = parts[0];
@@ -418,7 +420,7 @@
   
   $: agendaDates = dateMapping ?? { startDateField: dateField, endDateField, timezone };
   $: agenda = buildAgenda(records, selectedDate, project.dateFormat?.writeFormat,
-    { dates: agendaDates, preferredDate: dateField, title: titleField, time: timeField, color: colorField, check: checkField }, labels.allDayTime);
+    { dates: agendaDates, preferredDate: dateField, title: titleField, time: timeField, endTime: endTimeField, color: colorField, check: checkField }, labels.allDayTime);
   // Custom lists are local views of the selected day, not independent vault
   // queries. Reuse the calendar's parsing/timezone and multi-day classification
   // before the list applies its own conditions (date AND list conditions).

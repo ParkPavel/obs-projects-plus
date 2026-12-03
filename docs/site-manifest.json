@@ -25,6 +25,8 @@
     "docs/development-3.7.1.md",
     "docs/development-3.7.3-RU.md",
     "docs/development-3.7.3.md",
+    "docs/iteration-3.7.4-RU.md",
+    "docs/iteration-3.7.4.md",
     "docs/next-versions-RU.md",
     "docs/next-versions.md",
     "docs/plan-3.7.3-RU.md",
@@ -138,6 +140,14 @@
     {
       "name": "read/development-3.7.3.html",
       "sha256": "b600496e1a4e91db876983e93f8fa775ec5757608e284a05aa00da051a1f017c"
+    },
+    {
+      "name": "read/iteration-3.7.4-ru.html",
+      "sha256": "3223c9c4d780ee92b225066ae8475d2035f803a68b93f2e5159de21fd96ac06e"
+    },
+    {
+      "name": "read/iteration-3.7.4.html",
+      "sha256": "02c2688c7a0242152627d840f406b0874ffb98839c4a8c68317f18c735d9fb4f"
     },
     {
       "name": "read/next-versions-ru.html",
@@ -301,7 +311,7 @@
     },
     {
       "name": "search-index.json",
-      "sha256": "083a920a37e8ec48c16dcecbb00d2c8f19076d15ac3dc56dee4a0f6dd9741782"
+      "sha256": "a42d11455cdc746e93ef27e9d4801ec1d05e0b2f2d305eef6e49b3028d9aa6fd"
     },
     {
       "name": ".nojekyll",

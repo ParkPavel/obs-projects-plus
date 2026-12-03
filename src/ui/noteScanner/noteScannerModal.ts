@@ -2,7 +2,7 @@ import { getFrontMatterInfo, parseYaml, requestUrl, Setting, type App, type TFil
 import { get } from "svelte/store";
 import { createFrontmatterWriter } from "src/lib/frontmatter/writer";
 import { planScanChanges, isEmptyScanField, scanChangesStillApply, type ScanChange } from "src/lib/noteScanner/scanPatch";
-import { parseScannedCode, type ScannedCode, type ScanDraft, type ScanFields, type ScanKind } from "src/lib/noteScanner/scannedCode";
+import { parseScannedCode, type ScannedCode, type ScanDraft, type ScanFields, type ScanMode } from "src/lib/noteScanner/scannedCode";
 import { i18n } from "src/lib/stores/i18n";
 import { settings } from "src/lib/stores/settings";
 import { toNumber } from "src/lib/engine/numeric";
@@ -11,16 +11,26 @@ import { decodeProductCatalogue, localProductFields, portionNutrition, productRe
 import { MAX_RECEIPT_JSON_BYTES, parseElectronicReceiptJson, receiptIdentityConflicts, receiptTable, sameFiscalReceipt, updateScannedDraft, type ElectronicReceipt } from "src/lib/noteScanner/electronicReceipt";
 import { createTransferLayout, ProjectTransferModal } from "src/ui/projectFiles/transferModal";
 import TextField from "src/ui/components/fields/TextField.svelte";
+import ComboField from "src/ui/components/fields/ComboField.svelte";
+import { namesToOptions } from "src/ui/components/fields/comboOptions";
 import ScanFileButton from "./ScanFileButton.svelte";
 import { receiptSectionForNote } from "./receiptSection";
 import { createScanImageReader } from "./readScanImage";
 import { ScannerCamera } from "./scannerCamera";
+import { mapReceiptFields, readReceiptMappings, receiptMappingSources, type ReceiptFormat, type ReceiptMapping } from "src/lib/noteScanner/receiptMapping";
+import { loadAppLocal, saveAppLocal } from "src/lib/appStorage";
+import { createDataSource } from "src/lib/datasources";
+import { isAcquirable } from "src/lib/datasources/derivedSource";
+import { getAPI } from "src/lib/datasources/dataview/host";
+import { ObsidianFileSystem } from "src/lib/filesystem/obsidian/filesystem";
+import type { FieldConfig } from "src/settings/base/settings";
 
 type Target =
   | { file: TFile; isWritable: () => boolean }
-  | { accept: (draft: ScanDraft) => void; current: ScanDraft; label: string; isWritable: () => boolean };
+  | { accept: (draft: ScanDraft) => void; current: ScanDraft; label: string; isWritable: () => boolean; schema?: () => Record<string, FieldConfig> };
 
 type ProductCode = Extract<ScannedCode, { kind: "product" }>;
+type MappingInput = ComboField & { isComposing(): boolean; syncForSubmit(): boolean };
 
 const active = new WeakMap<App, NoteScannerModal>();
 
@@ -50,7 +60,10 @@ class NoteScannerModal extends ProjectTransferModal {
   private alive = false;
   private previewSession = 0;
   private camera?: ScannerCamera;
-  private kind: ScanKind = "receipt";
+  private kind: ScanMode = "auto";
+  private cameraDevice = "";
+  private cameraChoice: import("obsidian").DropdownComponent | undefined;
+  private cameraSetting: Setting | undefined;
   private video!: HTMLVideoElement;
   private image!: HTMLImageElement;
   private preview!: HTMLElement;
@@ -58,6 +71,10 @@ class NoteScannerModal extends ProjectTransferModal {
   private readImage!: ReturnType<typeof createScanImageReader>;
   private currentDraft: ScanDraft;
   private receiptReference: ScanFields | undefined;
+  private readonly profileKey = "scanner.receipt-mappings.v1";
+  private receiptMappings = readReceiptMappings(loadAppLocal(this.profileKey));
+  private rememberMappings = this.receiptMappings.length > 0;
+  private mappingInputs: MappingInput[] = [];
   private photoButton: ScanFileButton | undefined;
   private receiptButton: ScanFileButton | undefined;
   private manualField: (TextField & { syncForSubmit(): boolean }) | undefined;
@@ -81,20 +98,32 @@ class NoteScannerModal extends ProjectTransferModal {
     this.status.hidden = true;
 
     new Setting(body).setName(t("type")).addDropdown(dropdown => {
-      dropdown.addOption("receipt", t("receipt")).addOption("product", t("product"))
+      dropdown.addOption("auto", t("scan-auto")).addOption("receipt", t("receipt")).addOption("product", t("product"))
         .setValue(this.kind).onChange(value => {
-          this.kind = value === "product" ? "product" : "receipt";
+          this.kind = value === "product" || value === "receipt" ? value : "auto";
           this.receiptReference = undefined;
           this.clearPreview();
           this.camera?.stop();
           upceSetting.settingEl.hidden = this.kind !== "product";
-          receiptSetting.settingEl.hidden = this.kind !== "receipt";
-          pasteReceipt.hidden = this.kind !== "receipt";
+          receiptSetting.settingEl.hidden = this.kind === "product";
+          pasteReceipt.hidden = this.kind === "product";
         });
     });
     new Setting(body).setName(t("camera")).setDesc(t("camera-description"))
       .addButton(button => button.setButtonText(t("start-camera")).onClick(() => void this.startCamera()))
       .addButton(button => button.setButtonText(t("stop-camera")).onClick(() => this.camera?.stop()));
+    this.cameraSetting = new Setting(body).setName(t("camera-device")).addDropdown(dropdown => {
+      this.cameraChoice = dropdown;
+      dropdown.selectEl.setAttribute("aria-label", t("camera-device"));
+      dropdown.onChange(device => {
+        this.cameraDevice = device;
+        if (this.camera?.active) {
+          this.camera.stop();
+          void this.startCamera();
+        }
+      });
+    });
+    this.cameraSetting.settingEl.hidden = true;
     this.video = body.createEl("video", {
       cls: "ppp-scan-video",
       attr: { playsinline: "", muted: "", "aria-hidden": "true" },
@@ -166,6 +195,7 @@ class NoteScannerModal extends ProjectTransferModal {
     this.receiptButton?.$destroy();
     this.manualField?.$destroy();
     this.portionField?.$destroy();
+    this.mappingInputs.forEach(input => input.$destroy());
     if (active.get(this.app) === this) active.delete(this.app);
     this.contentEl.empty();
     if (this.anchor?.isConnected) this.anchor.focus();
@@ -180,20 +210,35 @@ class NoteScannerModal extends ProjectTransferModal {
     this.previewSession++;
     this.portionField?.$destroy();
     this.portionField = undefined;
+    this.mappingInputs.forEach(input => input.$destroy());
+    this.mappingInputs = [];
     this.preview.empty();
     this.report();
   }
 
-  private startCamera() {
+  private async startCamera() {
+    const camera = this.camera;
+    if (!camera) return;
     this.clearPreview();
     let rotate = false;
-    return this.camera?.start(() => {
+    const chosen = this.cameraDevice;
+    const started = await camera.start(() => {
       const code = this.readImage(this.kind, this.video, rotate);
-      rotate = this.kind === "product" && !rotate;
+      rotate = this.kind !== "receipt" && !rotate;
       if (!code) return false;
       void this.showPreview(code);
       return true;
+    }, chosen || undefined);
+    if (!started) return;
+    const devices = await camera.devices();
+    if (!this.alive || this.cameraDevice !== chosen || !this.cameraChoice || !this.cameraSetting) return;
+    this.cameraChoice.selectEl.replaceChildren();
+    this.cameraChoice.addOption("", t("scan-auto"));
+    devices.forEach((device, index) => {
+      this.cameraChoice?.addOption(device.deviceId, device.label || t("camera-number", { number: String(index + 1) }));
     });
+    this.cameraChoice.setValue(chosen);
+    this.cameraSetting.settingEl.hidden = devices.length < 2;
   }
 
   private async readPhoto(file: File) {
@@ -237,12 +282,73 @@ class NoteScannerModal extends ProjectTransferModal {
   }
 
   private schemas() {
-    // A note may belong to more than one project, including query projects.
-    return get(settings).projects.map(project => project.fieldConfig);
+    if ("schema" in this.target && this.target.schema) return [this.target.schema()];
+    if (!("file" in this.target)) return [];
+    const path = this.target.file.path;
+    const { projects, preferences } = get(settings);
+    const deps = { fileSystem: new ObsidianFileSystem(this.app), preferences, dataviewApi: getAPI(this.app) };
+    return projects.filter(project => [project.dataSource, ...(project.additionalSources ?? []).filter(isAcquirable)].some(source => {
+      const resolution = createDataSource({ ...project, dataSource: source }, deps);
+      return resolution.kind === "ok" && resolution.source.includes(path);
+    })).map(project => project.fieldConfig);
+  }
+
+  private renderReceiptMappings(code: ScannedCode, receipt: ElectronicReceipt | undefined, current: Record<string, unknown>, session: number) {
+    const details = this.preview.createEl("details");
+    details.open = this.receiptMappings.length > 0;
+    details.createEl("summary", { text: t("mapping-title") });
+    const sourcesByDestination = new Map(this.receiptMappings.map(row => [row.destination, row.source]));
+    const fieldOptions = new Set([...Object.keys(current), ...this.schemas().flatMap(schema => Object.keys(schema))]);
+    const options = namesToOptions([...fieldOptions]);
+    const mappings: ReceiptMapping[] = [];
+    for (const source of receiptMappingSources) {
+      if (source === "items" ? !receipt : code.fields[source] === undefined) continue;
+      const previous = this.receiptMappings.find(row => row.source === source);
+      const row: ReceiptMapping = { source, destination: previous?.destination ?? "", format: previous?.format ?? "original" };
+      mappings.push(row);
+      const label = t(source === "items" ? "mapping-items" : `fields.${source}`);
+      new Setting(details).setName(label)
+        .then(setting => {
+          const field = new ComboField({ target: setting.controlEl, props: {
+            value: row.destination, options, allowCustom: true, allowEmpty: true, commitOnDestroy: false,
+            placeholder: t("mapping-field"), ariaLabel: `${label} · ${t("mapping-field")}`,
+          } });
+          field.$on("draftChange", (event: CustomEvent<string>) => { row.destination = event.detail; });
+          field.$on("commit", (event: CustomEvent<{ value: string }>) => { row.destination = event.detail.value; });
+          this.mappingInputs.push(field as MappingInput);
+        })
+        .addDropdown(format => {
+          format.addOption("original", t("mapping-original")).addOption("text", t("mapping-text"));
+          if (source === "receipt_date") format.addOption("date", t("mapping-date"));
+          format.setValue(row.format).onChange(value => { row.format = value as ReceiptFormat; });
+          format.selectEl.setAttribute("aria-label", label);
+        });
+    }
+    let remember = this.rememberMappings;
+    new Setting(details).setName(t("mapping-remember")).addToggle(toggle => {
+      toggle.setValue(remember).onChange(checked => { remember = checked; });
+      toggle.setTooltip(t("mapping-remember"));
+    });
+    new Setting(details).addButton(button => button.setButtonText(t("mapping-preview")).onClick(() => {
+      if (session !== this.previewSession) return;
+      if (this.mappingInputs.some(field => field.isComposing())) return;
+      this.mappingInputs.forEach(field => { field.syncForSubmit(); });
+      const available = new Set(mappings.map(row => row.source));
+      const rows = [
+        ...this.receiptMappings.filter(row => !available.has(row.source)),
+        ...mappings.flatMap(row => row.destination.trim() ? [{ ...row, destination: row.destination.trim() }] : []),
+      ];
+      if (!mapReceiptFields(code.fields, receipt, rows)) { this.report("mapping-invalid"); return; }
+      this.receiptMappings = rows;
+      this.rememberMappings = remember;
+      saveAppLocal(this.profileKey, remember && rows.length ? JSON.stringify(rows) : null);
+      void this.showPreview(code, undefined, receipt);
+    }));
+    return sourcesByDestination;
   }
 
   private async readReceipt(loadText: () => string | Promise<string>): Promise<boolean> {
-    if (!this.alive || this.kind !== "receipt") return false;
+    if (!this.alive || this.kind === "product") return false;
     this.camera?.stop();
     const reference = this.receiptReference;
     this.clearPreview();
@@ -421,12 +527,19 @@ class NoteScannerModal extends ProjectTransferModal {
         return false;
       }
       const product = code.kind === "product" ? remote ?? this.findLocalProduct(code, current) : undefined;
-      const { changes, blocked } = planScanChanges({ ...code.fields, ...product }, current, this.schemas());
       this.preview.createEl("h3", { text: t("preview") });
       if (!product && !receipt) this.preview.createEl("p", { text: t(code.kind === "receipt" ? "receipt-missing" : "product-missing") });
       if (code.kind === "product") this.addProductTools(code, product, session);
+      const mapped = code.kind === "receipt" ? mapReceiptFields(code.fields, receipt, this.receiptMappings) : undefined;
+      const sources = code.kind === "receipt" ? this.renderReceiptMappings(code, receipt, current, session) : undefined;
+      if (sources && !mapped) this.preview.createEl("p", { text: t("mapping-invalid") });
+      const label = (key: string) => {
+        const source = sources?.get(key);
+        return source ? `${key} ← ${t(source === "items" ? "mapping-items" : `fields.${source}`)}` : t(`fields.${key}`);
+      };
+      const { changes, blocked } = planScanChanges({ ...code.fields, ...product, ...mapped?.mapped }, current, this.schemas(), mapped?.types);
       const selectedSection = receipt ? this.addReceiptTools(receipt, current, session) : undefined;
-      if (blocked.length) this.preview.createEl("p", { text: t("blocked", { fields: blocked.map(key => t(`fields.${key}`)).join(", ") }) });
+      if (blocked.length) this.preview.createEl("p", { text: t("blocked", { fields: blocked.map(label).join(", ") }) });
       if (!changes.length && !selectedSection) {
         this.preview.createEl("p", { text: t("no-changes") });
         return true;
@@ -435,7 +548,7 @@ class NoteScannerModal extends ProjectTransferModal {
       let busy = false;
       const controls = changes.map(change => ({
         change,
-        setting: new Setting(this.preview).setName(t(`fields.${change.key}`))
+        setting: new Setting(this.preview).setName(label(change.key))
           .setDesc(isEmptyScanField(change.before) ? String(change.after) :
             t("replacement", { before: String(change.before), after: String(change.after) })),
       }));
@@ -445,7 +558,7 @@ class NoteScannerModal extends ProjectTransferModal {
           let toggleControl: import("obsidian").ToggleComponent | undefined;
           setting.addToggle(toggle => {
             toggleControl = toggle;
-            toggle.setTooltip(t(`fields.${change.key}`)).setValue(selected.has(change)).onChange(enabled => {
+            toggle.setTooltip(label(change.key)).setValue(selected.has(change)).onChange(enabled => {
               if (enabled) selected.add(change);
               else selected.delete(change);
               apply.setDisabled(selected.size === 0 && !selectedSection);
@@ -492,6 +605,7 @@ class NoteScannerModal extends ProjectTransferModal {
     if (!this.canWrite() || session !== this.previewSession) throw new Error("Scanner target unavailable");
     const patch: ScanFields = Object.fromEntries(changes.map(({ key, after }) => [key, after]));
     if ("accept" in this.target) {
+      if (!scanChangesStillApply(changes, this.currentDraft.fields, this.schemas())) return false;
       const next = updateScannedDraft(this.currentDraft, patch, section);
       if (!next) return false;
       this.target.accept(next);

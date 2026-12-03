@@ -1,0 +1,76 @@
+import { get } from "svelte/store";
+import { TFile, type App } from "obsidian";
+import { DataFieldType, type DataField, type DataRecord } from "src/lib/dataframe/dataframe";
+import { getAPI } from "src/lib/datasources/dataview/host";
+import { resolveExternalFrame } from "src/lib/externalFrameResolver";
+import { applyFilter } from "src/lib/engine/filterEvaluator";
+import { ObsidianFileSystem } from "src/lib/filesystem/obsidian/filesystem";
+import { eventStart, validReminderMinutes, type EventTimeMapping } from "src/lib/reminders/eventTime";
+import type { LocalReminder } from "src/lib/reminders/localReminders";
+import { settings } from "src/lib/stores/settings";
+import { calendarRecordDates } from "./calendarRecordDates";
+import type { CalendarConfig } from "./types";
+
+export function calendarEventReminderMapping(
+  record: DataRecord, config: CalendarConfig | undefined, fields: readonly DataField[], writeFormat?: string,
+): EventTimeMapping | undefined {
+  const dateFields = fields.filter(f => f.type === DataFieldType.Date && !f.repeated);
+  const fallback = ["startDate", "date", "deadline", "dueDate"]
+    .find(key => dateFields.some(field => field.name === key)) ?? dateFields[0]?.name;
+  const dates = calendarRecordDates(record, config, writeFormat, fallback);
+  const dateField = dates.startDate ? dates.startField : dates.endField;
+  if (!dateField || dateField === "name" || fields.some(field => field.name === dateField && field.derived)) return;
+  const timeField = (!dates.startDate && config?.endTimeField) || config?.startTimeField || "startTime";
+  if (fields.some(field => field.name === timeField && field.derived)) return;
+  return { dateField, timeField, timezone: config?.timezone ?? "local", ...(writeFormat && { writeFormat }) };
+}
+
+const historyAge = 7 * 24 * 60 * 60 * 1000;
+
+export async function collectCalendarReminders(app: App, now: number): Promise<LocalReminder[]> {
+  const { projects, preferences } = get(settings);
+  const deps = { projects, preferences, fileSystem: new ObsidianFileSystem(app), dataviewApi: getAPI(app), app };
+  const candidates = new Map<string, LocalReminder>();
+  const cachedProperties = new Map<string, Record<string, unknown> | undefined>();
+  const owners = projects.map(project => ({
+    project,
+    views: project.views.filter(view => view.type === "calendar" && validReminderMinutes(view.config?.["reminderLeadMinutes"])),
+  })).filter(owner => owner.views.length);
+  for (const { project, views } of owners) {
+    const frame = await resolveExternalFrame(project.id, deps);
+    if (!frame) continue;
+    for (const view of views) {
+      const config = view.config as CalendarConfig;
+      const beforeMinutes = config.reminderLeadMinutes;
+      if (!validReminderMinutes(beforeMinutes)) continue;
+      for (const record of applyFilter(frame, view.filter).records) {
+        if (!record.id.toLowerCase().endsWith(".md")) continue;
+        const mapping = calendarEventReminderMapping(record, config, frame.fields, project.dateFormat?.writeFormat);
+        if (!mapping) continue;
+        if (!cachedProperties.has(record.id)) {
+          const file = app.vault.getAbstractFileByPath(record.id);
+          const frontmatter = file instanceof TFile ? app.metadataCache.getFileCache(file)?.frontmatter : undefined;
+          cachedProperties.set(record.id, frontmatter);
+        }
+        const properties = cachedProperties.get(record.id);
+        const start = properties && eventStart(mapping, properties);
+        if (start === undefined || start < now - historyAge) continue;
+        const at = start - beforeMinutes * 60_000;
+        const previous = candidates.get(record.id);
+        // Prefer actionable signals, then the earliest one. Ties use saved view order.
+        if (previous) {
+          const previousFuture = previous.at > now, candidateFuture = at > now;
+          if (previousFuture === candidateFuture ? previous.at <= at : previousFuture) continue;
+        }
+        candidates.set(record.id, {
+          path: record.id, at, state: "scheduled", event: { ...mapping, beforeMinutes },
+          calendar: view.name,
+        });
+      }
+    }
+  }
+  return [...candidates.values()].sort((a, b) => {
+    const aFuture = a.at > now, bFuture = b.at > now;
+    return aFuture === bFuture ? a.at - b.at : aFuture ? -1 : 1;
+  });
+}

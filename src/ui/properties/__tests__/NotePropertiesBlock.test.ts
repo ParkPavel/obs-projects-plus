@@ -72,6 +72,26 @@ function keyWith(el: HTMLElement, k: string, mods: KeyboardEventInit): void {
   el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...mods }));
 }
 
+it("renames the file through Obsidian from the shared properties block", async () => {
+  const mounted = setup({ paid: false });
+  const renameFile = jest.fn().mockResolvedValue(undefined);
+  Object.assign(mounted.app.fileManager, { renameFile });
+  Object.assign(mounted.app.vault, { getAbstractFileByPath: (path: string) => path === mounted.file.path ? mounted.file : null });
+  mockMenus.length = 0;
+  mounted.container.querySelector<HTMLButtonElement>(".ppp-note-props__head-actions button:last-child")!.click();
+  const title = get(i18n).t("note-rename.title");
+  mockMenus[0]!.find(item => item.title === title)!.onClick!();
+  await flush();
+  const field = mounted.getByLabelText(title) as HTMLInputElement;
+  type(field, "../blocked");
+  key(field, "Enter");
+  expect(renameFile).not.toHaveBeenCalled();
+  type(field, "New title");
+  key(field, "Enter");
+  await waitFor(() => expect(renameFile).toHaveBeenCalledWith(mounted.file, "Notes/New title.md"));
+  expect(mounted.processFrontMatter).not.toHaveBeenCalled();
+});
+
 function editorOf(key: string): HTMLInputElement | null {
   return row(key).querySelector<HTMLInputElement>("input");
 }

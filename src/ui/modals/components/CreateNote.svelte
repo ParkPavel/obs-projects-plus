@@ -50,6 +50,7 @@
     openNoteScanner($app, {
       label: project.name,
       current: scan ?? { fields: {} },
+      schema: () => $settings.projects.find(item => item.id === projectId)?.fieldConfig ?? project.fieldConfig,
       accept: draft => { scan = draft; },
       isWritable: () => alive && !saving && project.id === projectId,
     }, event.currentTarget as HTMLElement | null ?? undefined);

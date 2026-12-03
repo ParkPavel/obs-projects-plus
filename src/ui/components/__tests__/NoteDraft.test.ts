@@ -11,6 +11,19 @@ beforeEach(() => app.set({ vault: { getAbstractFileByPath: () => null } } as nev
 afterEach(() => { cleanup(); app.set(previousApp); });
 const flush = async () => { await tick(); await tick(); await tick(); };
 
+it("passes only approved context properties and preserves zero and false", async () => {
+  const onSave = jest.fn().mockResolvedValue(undefined);
+  const view = render(NoteDraft, { props: {
+    project, onSave, onCancel: jest.fn(), suggestions: { priority: "High", paid: false, effort: 0 },
+  } });
+  const firstSuggestion = view.container.querySelector<HTMLInputElement>("fieldset input[type=checkbox]")!;
+  firstSuggestion.click();
+  await flush();
+  view.container.querySelector<HTMLButtonElement>("[data-note-save]")!.click();
+  await flush();
+  expect(onSave).toHaveBeenCalledWith("Draft", "", project, { paid: false, effort: 0 });
+});
+
 it("keeps the original focused input and selection while a refused write can be retried", async () => {
   let reject!: (error: Error) => void;
   const onSave = jest.fn().mockReturnValueOnce(new Promise<void>((_, fail) => { reject = fail; })).mockResolvedValue(undefined);

@@ -1,7 +1,31 @@
 import { parseScannedCode } from "../scannedCode";
 import { planScanChanges, scanChangesStillApply } from "../scanPatch";
+import { mapReceiptFields } from "../receiptMapping";
 
 const qr = "t=20261130T1355&s=174.09&fn=0000000000000001&i=0023&fp=0000004819&n=2";
+
+it("detects fiscal QR and retail barcodes in one mode", () => {
+  expect(parseScannedCode("auto", qr)?.kind).toBe("receipt");
+  expect(parseScannedCode("auto", "036000291452")?.kind).toBe("product");
+  expect(parseScannedCode("auto", "https://example.test/")).toBeUndefined();
+});
+
+it("maps receipt fields into typed properties without changing fiscal identifiers", () => {
+  const code = parseScannedCode("receipt", qr)!;
+  const result = mapReceiptFields(code.fields, undefined, [
+    { source: "receipt_date", destination: "Дата покупки", format: "date" },
+    { source: "receipt_total", destination: "Сумма", format: "text" },
+  ]);
+  expect(result).toEqual({ mapped: { "Дата покупки": "2026-11-30", "Сумма": "174.09" }, types: { "Дата покупки": "date" } });
+  const schema = [{ "Дата покупки": { type: "date" as const } }];
+  const { changes, blocked } = planScanChanges(result!.mapped, {}, schema, result!.types);
+  expect(blocked).toEqual([]);
+  expect(scanChangesStillApply(changes, {}, schema)).toBe(true);
+  expect(scanChangesStillApply(changes, {}, [{ "Дата покупки": { type: "number" } }])).toBe(false);
+  expect(mapReceiptFields(code.fields, undefined, [
+    { source: "receipt_total", destination: "receipt_document", format: "text" },
+  ])).toBeUndefined();
+});
 
 it("keeps fiscal numbers as strings and the receipt timestamp as local wall time", () => {
   expect(parseScannedCode("receipt", qr)).toEqual({

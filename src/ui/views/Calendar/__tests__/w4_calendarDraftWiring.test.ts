@@ -66,7 +66,10 @@ describe("calendar creation opens an in-view draft, not a modal", () => {
     const confirm = fnBody(view, /async function confirmDraft\(/);
     expect(confirm).toMatch(/if \(dataReadOnly \|\| readonly\) return;/);
     expect(confirm).toMatch(/draftCtl\.confirm\(/);
-    expect(confirm.match(/api\.addRecord\(createDataRecord\(name, project, values\), fields, templatePath, undefined, defaults\)/g)).toHaveLength(1);
+    expect(confirm).toMatch(/record = createDataRecord\(name, project, values\)/);
+    const writes = [...confirm.matchAll(/await api\.addRecord\(record, fields, templatePath, undefined, defaults\)/g)];
+    expect(writes).toHaveLength(1);
+    expect(confirm.indexOf("await setDraftReminder")).toBeGreaterThan(writes[0]!.index!);
   });
 
   it("the form is mounted only for a draft, in the view's own layout", () => {

@@ -1,6 +1,7 @@
 import { toNumber, toNumbers } from "src/lib/engine/numeric";
 
 export type ScanKind = "receipt" | "product";
+export type ScanMode = ScanKind | "auto";
 export type ScanValue = string | number;
 export type ScanFields = Record<string, ScanValue>;
 export interface ScanDraft {
@@ -72,8 +73,10 @@ function decodeProduct(input: string, upce: boolean): ScannedCode | undefined {
   return { kind: "product", barcode: code.length === 12 ? "0" + code : code, fields: { product_gtin: code.padStart(14, "0") } };
 }
 
-export function parseScannedCode(kind: ScanKind, raw: string, upce = false): ScannedCode | undefined {
+export function parseScannedCode(kind: ScanMode, raw: string, upce = false): ScannedCode | undefined {
   if (raw.length > 256) return;
   const input = raw.trim();
-  return kind === "receipt" ? decodeReceipt(input) : decodeProduct(input, upce);
+  if (kind === "receipt") return decodeReceipt(input);
+  if (kind === "product") return decodeProduct(input, upce);
+  return decodeReceipt(input) ?? decodeProduct(input, upce);
 }

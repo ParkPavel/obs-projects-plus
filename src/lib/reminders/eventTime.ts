@@ -18,6 +18,12 @@ export interface EventReminderBinding extends EventTimeMapping {
   beforeMinutes: number;
 }
 
+export const reminderLeadTimes = [0, 5, 10, 15, 30, 60, 120, 1440] as const;
+
+export function validReminderMinutes(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 10080;
+}
+
 const clock = /^(\d{1,2})(?::(\d{2})(?::(\d{2})(\.\d{1,3})?)?)?(?:\s?([ap]m))?(Z|[+-]\d{2}:?\d{2})?$/i;
 const dayTime = /^(\d{4}-\d{2}-\d{2})(?:[T ](.+))?$/;
 const dayMs = 86400000;
@@ -28,8 +34,7 @@ export function validEventBinding(value: unknown): value is EventReminderBinding
   const field = (name: unknown) => typeof name === "string" && name.trim() !== "" && name.length <= 256;
   return field(rule.dateField) && (rule.timeField === undefined || field(rule.timeField)) &&
     field(rule.timezone) && (rule.writeFormat === undefined || field(rule.writeFormat)) &&
-    typeof rule.beforeMinutes === "number" && Number.isInteger(rule.beforeMinutes) &&
-    rule.beforeMinutes >= 0 && rule.beforeMinutes <= 10080;
+    validReminderMinutes(rule.beforeMinutes);
 }
 
 function parseWallDate(day: string, time: string, zone: string): number | undefined {
