@@ -4,14 +4,13 @@ type Admission = "unsafe" | "unverified" | null;
 const MAX_ADMISSIONS = 256;
 const UNVERIFIED_TTL_MS = 15_000;
 const admissions = new Map<string, { issue: Admission; expires: number }>();
-// Literals with optional anchors or one capture have no branching/quantification.
+// A single group of literals has no nested branches or quantifiers.
 const LITERAL = /^\^?[\p{L}\p{N}_ \t,:@#%&=/-]*\$?$/u;
 
 function isLiteral(source: string): boolean {
-  const captured = /^\^?\((?:\?<[^>]+>)?([^()]*)\)\$?$/u.exec(source)?.[1];
+  const captured = /^\^?\((?:\?:|\?<[^>]+>)?([^()]*)\)\$?$/u.exec(source)?.[1];
   return LITERAL.test(source)
-    || (captured !== undefined && LITERAL.test(captured))
-    || (source.startsWith("^(?:") && source.endsWith(")$") && LITERAL.test(source.slice(4, -2)));
+    || (captured !== undefined && captured.split("|").every(part => LITERAL.test(part)));
 }
 
 /** Cache syntax facts only; native RegExp objects and lastIndex are never shared. */

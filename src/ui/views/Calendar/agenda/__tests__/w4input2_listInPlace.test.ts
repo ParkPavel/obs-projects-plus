@@ -74,6 +74,37 @@ test("the desktop header exposes one named create action and passes its selected
   } finally { view.unmount(); isMobileDevice.set(true); }
 });
 
+it("keeps the compact Agenda current across a project change and routes actions to the displayed record", async () => {
+  const open = jest.fn();
+  const remind = jest.fn();
+  const project = { id: "first", name: "Project", agenda: { mode: "custom", custom: { lists: [] } } };
+  const records = [
+    { id: "past.md", values: { title: "Completed", visit: "2026-10-24", complete: true } },
+    { id: "span.md", values: { title: "In progress", visit: "2026-10-25", end: "2026-10-27" } },
+    { id: "future.md", values: { title: "Future", visit: "2026-10-28" } },
+  ];
+  const view = render(Sidebar, { props: { project, records, currentDate: dayjs("2026-10-26"),
+    titleField: "title", checkField: "complete", dateMapping: { startDateField: "visit", endDateField: "end" },
+    onRecordClick: open, onRecordReminder: remind } });
+  const compact = () => view.container.querySelector<HTMLDetailsElement>(".compact-agenda")!;
+  const titles = () => Array.from(compact().querySelectorAll(".ev-title"), item => item.textContent);
+  try {
+    await settle();
+    compact().open = true;
+    expect(titles()).toEqual(["In progress", "Future"]);
+    const row = compact().querySelector(".compact-event")!;
+    await fireEvent.click(row.querySelector("button.event")!, { shiftKey: true });
+    expect(open).toHaveBeenCalledWith("span.md", expect.objectContaining({ shiftKey: true }));
+    await fireEvent.click(row.querySelector('button[aria-label="reminders.edit"]')!);
+    expect(remind).toHaveBeenCalledWith("span.md");
+    view.component.$set({ project: { ...project, id: "second" }, records: records.slice(-1) });
+    await settle();
+    expect(titles()).toEqual(["Future"]);
+    await fireEvent.click(compact().querySelector("button.event")!);
+    expect(open).toHaveBeenLastCalledWith("future.md", expect.anything());
+  } finally { view.unmount(); }
+});
+
 describe("custom agenda lists intersect the selected day with their conditions", () => {
   it("uses an inferred custom schema date while keeping unconfigured discovery available", async () => {
     const records = [{ id: "custom.md", values: { title: "Custom", visit: "2026-10-26" } }];

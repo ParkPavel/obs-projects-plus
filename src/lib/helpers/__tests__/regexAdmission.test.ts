@@ -19,6 +19,15 @@ test("a timed-out partial score is not reported as a proven unsafe pattern", () 
   check.mockReturnValue({ safe: false, error: "timedOut", score: { infinite: true } });
   expect(compileSafeRegex("^(cat|dog)+partial$")).toMatchObject({ ok: false, issue: "unverified" });
 });
+test("a single group of literal alternatives works without the timed analyzer", () => {
+  check.mockReturnValue({ safe: false, error: "timedOut", score: { infinite: false, value: 1 } });
+  for (const pattern of ["^(Deploy|Fix)", "^(?:Встреча|Звонок)$"]) {
+    expect(compileSafeRegex(pattern).ok).toBe(true);
+  }
+  expect(check).not.toHaveBeenCalled();
+  expect(compileSafeRegex("^(Deploy|Fi.)")).toMatchObject({ ok: false, issue: "unverified" });
+  expect(check).toHaveBeenCalledTimes(1);
+});
 test("a transient inconclusive analysis is cached briefly and can be retried after its deadline", () => {
   const clock = jest.spyOn(performance, "now").mockReturnValue(0);
   check.mockReturnValue({ safe: false, error: "timedOut", score: { infinite: false, value: 1 } });

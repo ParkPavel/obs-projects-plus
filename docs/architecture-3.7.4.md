@@ -58,6 +58,8 @@ Prototype one compact panel inside Obsidian on desktop and mobile. The system wi
 
 Catalogue outcomes include a day view or next event for calendars, selected rows or fields for tables and properties, counts or previews for boards, checklists, galleries and canvases, and a current value for charts and totals. Layout-only elements belong to composed cards. The scanner can be a shortcut. Camera access starts inside Obsidian after user interaction.
 
+The in-app compact Agenda uses an in-memory snapshot containing a schema version, project ID, selected day and refresh time. Up to four entries carry bounded title, time and date labels. Events active on the selected day, including multi-day events, precede future events. Past completed events remain available in the full list. Actions are checked against the current snapshot and reach the existing calendar handlers. An external widget will require expiry and disclosure rules for titles, paths and other data.
+
 ## Acceptance order
 
 1. Walk every scanner route. Cover collapsed or hidden properties, embedded and read-only records, target changes, conflicting edits, and creating a purchase without entering a command.

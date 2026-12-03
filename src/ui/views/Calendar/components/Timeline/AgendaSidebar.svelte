@@ -13,7 +13,7 @@
 -->
 <script lang="ts">
   import { loadAppLocal, saveAppLocal } from "src/lib/appStorage";
-  import { compactAgenda } from "src/lib/reminders/compactAgenda";
+  import { compactAgenda, compactAgendaTarget } from "src/lib/reminders/compactAgenda";
   import dayjs from 'dayjs';
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
   import { dragHandleZone, SHADOW_PLACEHOLDER_ITEM_ID } from 'svelte-dnd-action';
@@ -114,6 +114,7 @@
     color: string | undefined;
     category: AgendaCategory;
     date: dayjs.Dayjs | null;
+    day: string | undefined;
     dateStr: string | undefined;
     isMultiDay: boolean;
     isAllDay: boolean;
@@ -390,6 +391,7 @@
         color,
         category,
         date,
+        day: date?.format('YYYY-MM-DD'),
         dateStr,
         isMultiDay: !!(endDate && date && !date.isSame(endDate, 'day')),
         isAllDay,
@@ -429,6 +431,7 @@
     acc[cat] = agenda.filter(e => e.category === cat);
     return acc;
   }, {} as Record<AgendaCategory, AgendaEvent[]>);
+  $: agendaSnapshot = compactAgenda(project.id, selectedDate.format('YYYY-MM-DD'), grouped, Date.now());
   
   // Show ALL categories - empty ones displayed as collapsed
   $: activeCategories = CATEGORY_ORDER;
@@ -762,14 +765,22 @@
     <div class="content">
       <details class="compact-agenda">
         <summary>{$i18n.t("reminders.compact-agenda")}</summary>
-        {#each compactAgenda(grouped.today, grouped.allday, grouped.upcoming) as entry (entry.id)}
+        {#each agendaSnapshot.entries as entry (entry.id)}
           <div class="agenda-event-row compact-event">
-            <button class="event" type="button" on:click={(event) => handleClick(event, entry.id)}>
+            <button class="event" type="button" on:click={(event) => {
+              const id = compactAgendaTarget(agendaSnapshot, project.id, entry);
+              if (id) handleClick(event, id);
+            }}>
               {#if entry.dateStr}<span class="ev-date">{entry.dateStr}</span>{/if}
               <span class="ev-time">{entry.time}</span>
               <span class="ev-title">{entry.title}</span>
             </button>
-            {#if onRecordReminder}<AgendaReminderButton onActivate={() => onRecordReminder?.(entry.id)} />{/if}
+            {#if onRecordReminder}
+              <AgendaReminderButton onActivate={() => {
+                const id = compactAgendaTarget(agendaSnapshot, project.id, entry);
+                if (id) onRecordReminder?.(id);
+              }} />
+            {/if}
           </div>
         {:else}
           <p>{labels.empty}</p>
