@@ -4,12 +4,13 @@ type Admission = "unsafe" | "unverified" | null;
 const MAX_ADMISSIONS = 256;
 const UNVERIFIED_TTL_MS = 15_000;
 const admissions = new Map<string, { issue: Admission; expires: number }>();
-// A single group of literals has no nested branches or quantifiers.
 const LITERAL = /^\^?[\p{L}\p{N}_ \t,:@#%&=/-]*\$?$/u;
 
-function isLiteral(source: string): boolean {
+function isSimplePattern(source: string): boolean {
   const captured = /^\^?\((?:\?:|\?<[^>]+>)?([^()]*)\)\$?$/u.exec(source)?.[1];
+  // The anchored numeric suffix has one repetition and no competing suffix.
   return LITERAL.test(source)
+    || /^\^\(\?:[\p{L}\p{N}_ -]+\(\\d\+\)\)\$$/u.test(source)
     || (captured !== undefined && captured.split("|").every(part => LITERAL.test(part)));
 }
 
@@ -27,7 +28,7 @@ export function regexAdmission(source: string, flags: string, knownUnsafe: () =>
   try {
     if (knownUnsafe()) issue = "unsafe";
     else if (!/[^dgimsuy]/.test(flags)) {
-      if (isLiteral(source)) issue = null;
+      if (isSimplePattern(source)) issue = null;
       else {
         const result = isSafePattern(source, {
           caseInsensitive: flags.includes("i"), unicode: flags.includes("u"),

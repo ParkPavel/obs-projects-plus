@@ -28,6 +28,15 @@ test("a single group of literal alternatives works without the timed analyzer", 
   expect(compileSafeRegex("^(Deploy|Fi.)")).toMatchObject({ ok: false, issue: "unverified" });
   expect(check).toHaveBeenCalledTimes(1);
 });
+test("an anchored field prefix with one digit suffix keeps its capture even if the analyzer times out", () => {
+  check.mockReturnValue({ safe: false, error: "timedOut", score: { infinite: false, value: 1 } });
+  const result = compileSafeRegex("weight(\\d+)", "", { fullMatch: true });
+  if (!result.ok) throw new Error("Expected a numbered field pattern");
+  expect(result.regex.exec("weight12")?.[1]).toBe("12");
+  expect(result.regex.test("bodyweight12")).toBe(false);
+  expect(check).not.toHaveBeenCalled();
+  expect(compileSafeRegex("weight(\\d+)[0-9]", "", { fullMatch: true })).toMatchObject({ ok: false, issue: "unverified" });
+});
 test("a transient inconclusive analysis is cached briefly and can be retried after its deadline", () => {
   const clock = jest.spyOn(performance, "now").mockReturnValue(0);
   check.mockReturnValue({ safe: false, error: "timedOut", score: { infinite: false, value: 1 } });
