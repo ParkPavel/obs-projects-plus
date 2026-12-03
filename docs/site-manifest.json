@@ -143,11 +143,11 @@
     },
     {
       "name": "read/iteration-3.7.4-ru.html",
-      "sha256": "3223c9c4d780ee92b225066ae8475d2035f803a68b93f2e5159de21fd96ac06e"
+      "sha256": "2ae5cc30141b661ef1fed4844b72047da63daf5b4f2f5b67f7be6b13d16afb6f"
     },
     {
       "name": "read/iteration-3.7.4.html",
-      "sha256": "02c2688c7a0242152627d840f406b0874ffb98839c4a8c68317f18c735d9fb4f"
+      "sha256": "6035888890b94f22f70f7e4a4339ad9eabf990aa75b535116b88b4a3ea68afe3"
     },
     {
       "name": "read/next-versions-ru.html",
@@ -311,7 +311,7 @@
     },
     {
       "name": "search-index.json",
-      "sha256": "a42d11455cdc746e93ef27e9d4801ec1d05e0b2f2d305eef6e49b3028d9aa6fd"
+      "sha256": "8c28c80eb6086bed90954b0801e923577a4557435d11be2558f087b5cae56ab3"
     },
     {
       "name": ".nojekyll",

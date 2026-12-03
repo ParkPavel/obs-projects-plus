@@ -38,8 +38,10 @@ it("filters the saved calendar and uses the earliest eligible rule for a note in
     vault: { getAbstractFileByPath: (path: string) => Object.assign(Object.create(TFile.prototype), { path }) },
     metadataCache: { getFileCache: (file: { path: string }) => ({ frontmatter: frame.records.find(record => record.id === file.path)?.values }) },
   } as unknown as App;
-  expect(await collectCalendarReminders(app, Date.parse("2026-12-05T11:00:00Z"))).toEqual([
+  const expected = [
     { path: "yes.md", at: Date.parse("2026-12-05T11:45:00Z"), state: "scheduled", calendar: "Upcoming",
       event: { dateField: "startDate", timeField: "startTime", timezone: "UTC", beforeMinutes: 15, writeFormat: "YYYY-MM-DD" } },
-  ]);
+  ];
+  expect(await collectCalendarReminders(app, Date.parse("2026-12-05T11:00:00Z"))).toEqual(expected);
+  expect(await collectCalendarReminders(app, Date.parse("2026-12-05T11:50:00Z"))).toEqual(expected);
 });

@@ -219,6 +219,10 @@ export function getFilterValuesFromConditions(
 
 export type SuggestedNoteProperties = Record<string, string | number | boolean>;
 
+export function suggestNoteProperties(conditions: FilterCondition[], fields: readonly DataField[]): SuggestedNoteProperties {
+  return writableNoteSuggestions(getFilterValuesFromConditions(conditions), fields);
+}
+
 export function writableNoteSuggestions(
   suggestions: SuggestedNoteProperties, fields: readonly DataField[],
 ): SuggestedNoteProperties {

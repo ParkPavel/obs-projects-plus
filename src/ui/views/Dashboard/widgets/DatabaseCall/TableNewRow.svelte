@@ -1,12 +1,10 @@
 <script lang="ts">
-  /** F2.3 inline record creation at the table body's end. */
-  import { createEventDispatcher, onDestroy, tick } from "svelte";
+  import { createEventDispatcher, onDestroy } from "svelte";
   import { i18n } from "src/lib/stores/i18n";
-  import TextField from "src/ui/components/fields/TextField.svelte";
+  import TableNewRowField from "./TableNewRowField.svelte";
   import NoteSuggestions from "src/ui/components/NoteSuggestions.svelte";
   import type { SuggestedNoteProperties } from "src/lib/helpers";
   import { createTableNewRowDraft } from "./tableNewRowDraft";
-  import { onCellRetry } from "./tableEditing";
 
   /** Counter catches header signals raised before this lazy row is mounted. */
   export let openSignal = 0;
@@ -15,10 +13,8 @@
   export let suggestions: SuggestedNoteProperties = {};
 
   const dispatch = createEventDispatcher<{ create: string }>();
-
-  let input: TextField | undefined;
+  let input: TableNewRowField | undefined;
   let seenOpenSignal = 0;
-  let focused = 0, alive = true;
   let excluded: string[] = [];
   const draft = createTableNewRowDraft(
     name => {
@@ -27,38 +23,19 @@
     },
     error => $i18n.t("modals.note.create.save-error", { message: error instanceof Error ? error.message : String(error) }),
   );
-  onDestroy(() => { alive = false; draft.destroy(); });
+  onDestroy(() => draft.destroy());
   $: draft.context(contextKey);
   $: entries = Object.entries(suggestions);
   $: resetSuggestions($draft.generation);
   function resetSuggestions(_generation: number): void { excluded = []; }
-  const retry = onCellRetry(() => input?.retryCommit());
-  $: retry($draft.retry);
-
   $: if (openSignal > seenOpenSignal) {
     seenOpenSignal = openSignal;
     draft.open();
   }
-  async function focus(version: number) {
-    await tick();
-    if (alive && $draft.active && $draft.focus === version) input?.focus();
-  }
-  $: if ($draft.focus !== focused) { focused = $draft.focus; void focus(focused); }
 </script>
-
 <div class="ppp-t2-newrow">
   {#if $draft.active}
-    {#key $draft.generation}<TextField
-      bind:this={input} value={$draft.name} readOnly={$draft.saving} error={!!$draft.error} commitUnchanged
-      inputClass="ppp-t2-newrow-input"
-      placeholder={$i18n.t("views.dashboard.table-v2.new-name", { defaultValue: "Note name…" })}
-      ariaLabel={$i18n.t("views.dashboard.table-v2.new-name", { defaultValue: "Note name…" })}
-      on:input={(event) => draft.input(event.detail)} on:cancel={draft.cancel}
-      on:commit={(event) => {
-        const enter = event.detail.reason === "enter";
-        if (enter || !entries.length) void draft.commit(enter);
-      }}
-    />{/key}
+    <TableNewRowField bind:this={input} {draft} confirmOnBlur={!entries.length} />
     {#if entries.length}
       <NoteSuggestions {entries} {excluded} disabled={$draft.saving}
         toggle={(key, included) => { excluded = included ? excluded.filter(name => name !== key) : [...excluded, key]; }} />

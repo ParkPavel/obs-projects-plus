@@ -24,7 +24,7 @@
   import GalleryCard from "./components/Card/GalleryCard.svelte";
   import type { GalleryConfig } from "./types";
   import type { FilterCondition, ProjectDefinition } from "src/settings/settings";
-  import { getFilterValuesFromConditions, writableNoteSuggestions, type SuggestedNoteProperties } from "src/lib/helpers";
+  import { suggestNoteProperties, type SuggestedNoteProperties } from "src/lib/helpers";
   import GalleryOptionsProvider from "./GalleryOptionsProvider.svelte";
   import { coverOf } from "./gallery";
   import GalleryCardPanel from "./components/CardPanel/GalleryCardPanel.svelte";
@@ -149,7 +149,7 @@
     addingRecord = false;
   }
 
-  $: suggestions = writableNoteSuggestions(getFilterValuesFromConditions(filterConditions), fields);
+  $: suggestions = suggestNoteProperties(filterConditions, fields);
 
   async function saveNewRecord(name: string, templatePath: string, noteProject: ProjectDefinition, filterValues: SuggestedNoteProperties = suggestions) {
     await api.addRecord(

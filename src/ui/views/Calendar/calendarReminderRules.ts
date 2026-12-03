@@ -30,7 +30,7 @@ const historyAge = 7 * 24 * 60 * 60 * 1000;
 export async function collectCalendarReminders(app: App, now: number): Promise<LocalReminder[]> {
   const { projects, preferences } = get(settings);
   const deps = { projects, preferences, fileSystem: new ObsidianFileSystem(app), dataviewApi: getAPI(app), app };
-  const candidates = new Map<string, LocalReminder>();
+  const candidates = new Map<string, { start: number; reminder: LocalReminder }>();
   const cachedProperties = new Map<string, Record<string, unknown> | undefined>();
   const owners = projects.map(project => ({
     project,
@@ -57,19 +57,22 @@ export async function collectCalendarReminders(app: App, now: number): Promise<L
         if (start === undefined || start < now - historyAge) continue;
         const at = start - beforeMinutes * 60_000;
         const previous = candidates.get(record.id);
-        // Prefer actionable signals, then the earliest one. Ties use saved view order.
+        // Keep a single lead time per event even when its first alert has fired.
+        // Notes projected with different event dates favor an upcoming event.
         if (previous) {
-          const previousFuture = previous.at > now, candidateFuture = at > now;
-          if (previousFuture === candidateFuture ? previous.at <= at : previousFuture) continue;
+          const previousFuture = previous.start >= now, candidateFuture = start >= now;
+          if (previousFuture === candidateFuture ? previous.reminder.at <= at : previousFuture) continue;
         }
         candidates.set(record.id, {
-          path: record.id, at, state: "scheduled", event: { ...mapping, beforeMinutes },
-          calendar: view.name,
+          start, reminder: {
+            path: record.id, at, state: "scheduled", event: { ...mapping, beforeMinutes },
+            calendar: view.name,
+          },
         });
       }
     }
   }
-  return [...candidates.values()].sort((a, b) => {
+  return [...candidates.values()].map(({ reminder }) => reminder).sort((a, b) => {
     const aFuture = a.at > now, bFuture = b.at > now;
     return aFuture === bFuture ? a.at - b.at : aFuture ? -1 : 1;
   });

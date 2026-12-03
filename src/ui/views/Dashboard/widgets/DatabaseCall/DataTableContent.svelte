@@ -32,7 +32,7 @@
   import TableScrollFrame from "./TableScrollFrame.svelte";
   import { isRowDriving } from "./tableRowOps";
   import { bindTableCreation, tableCreationContext } from "./tableCreation";
-  import { getFilterValuesFromConditions, writableNoteSuggestions } from "src/lib/helpers";
+  import { suggestNoteProperties } from "src/lib/helpers";
   import { openTableRowMenu, setupTableRelation } from "./tableInteractions";
   import { applySortPatch, applyHidePatch, applyCalculatePatch, applyWidthPatch, applyGroupPatch, toggleGroupCollapsed, optionPools, applyFreezePatch } from "./tableHeaderOps";
   import {
@@ -63,11 +63,7 @@
   export let creationConditions: FilterCondition[] = [];
   /** R3 — Selection Bus driver identity (canvas widget id). */
   export let widgetId: string | undefined = undefined;
-  /**
-   * #169: raised by the widget header's primary action. It opens the inline
-   * «+ New» row — the creation path this table already shows — rather than the
-   * header inventing a second one.
-   */
+  /** The widget header opens the same draft as the table's «+ New» row. */
   export let newRowSignal = 0;
 
   // F2.4+ consumers; accepted so the DatabaseCallBlock bridge stays stable.
@@ -95,7 +91,6 @@
   onDestroy(editing.destroy);
   $: editing.refresh(api, fields, sourceProjectId ?? project?.id, readonly);
   $: createRow = bindTableCreation(project, fields, api, creationConditions);
-  $: suggestions = writableNoteSuggestions(getFilterValuesFromConditions(creationConditions), fields);
   $: createContext = tableCreationContext(project, sourceProjectId, fields, creationConditions, readonly, api);
   $: columns = buildColumns(fields, config);
   // F2.4: live resize preview overrides one column width until commit.
@@ -234,7 +229,7 @@
         {/if}
       {/each}
       {#if !readonly && project}
-        <TableNewRow openSignal={newRowSignal} contextKey={createContext} save={createRow} {suggestions} />
+        <TableNewRow openSignal={newRowSignal} contextKey={createContext} save={createRow} suggestions={suggestNoteProperties(creationConditions, fields)} />
       {/if}
       {#if showFooter}
         <span class="ppp-t2-footer-spacer" />

@@ -20,6 +20,25 @@ function deferred() {
 }
 const enter = (input: HTMLInputElement) => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
 
+it("keeps the row open when reviewing suggestions and saves only the approved values", async () => {
+  const save = jest.fn().mockResolvedValue(undefined);
+  const view = render(TableNewRow, { props: { openSignal: 1, save, suggestions: { status: "Open", paid: false } } });
+  try {
+    await settle();
+    const input = view.container.querySelector<HTMLInputElement>(".ppp-t2-newrow-input")!;
+    input.value = "Visit";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.blur();
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+    view.container.querySelector<HTMLInputElement>("fieldset input[type=checkbox]")!.click();
+    await settle();
+    view.container.querySelector<HTMLButtonElement>(".ppp-t2-newrow-actions .mod-cta")!.click();
+    await settle();
+    expect(save).toHaveBeenCalledWith("Visit", { paid: false });
+  } finally { view.unmount(); }
+});
+
 it("retains the same name/input until create succeeds and retries a failed write once", async () => {
   const pending = deferred(), next = deferred(), save = jest.fn().mockReturnValueOnce(pending.promise).mockReturnValueOnce(next.promise);
   const log = jest.spyOn(console, "error").mockImplementation(() => undefined);

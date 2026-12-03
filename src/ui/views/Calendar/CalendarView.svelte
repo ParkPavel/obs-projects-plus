@@ -12,7 +12,7 @@
     type DataRecord,
   } from "src/lib/dataframe/dataframe";
   import { updateRecordValues } from "src/lib/datasources/helpers";
-  import { formatDateForProject, getFilterValuesFromConditions, writableNoteSuggestions } from "src/lib/helpers";
+  import { formatDateForProject, suggestNoteProperties } from "src/lib/helpers";
   import { i18n } from "src/lib/stores/i18n";
   import { app } from "src/lib/stores/obsidian";
   import { activateRecord, openRecord, modeFromNewLeaf } from "src/lib/record/openRecord";
@@ -1637,7 +1637,7 @@
       durationMinutes: creationDurationOf(config),
       name: initialNoteName(project, startTime ? { date, time: startTime } : { date }),
       templatePath: project.templates.at(0) ?? "",
-      prefill: writableNoteSuggestions(getFilterValuesFromConditions(filterConditions), fields),
+      prefill: suggestNoteProperties(filterConditions, fields),
       mapping: draftMap,
     });
   }
