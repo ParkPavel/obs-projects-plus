@@ -11,6 +11,23 @@ export interface ScanChange {
   expectedType?: string;
 }
 
+export type ScanChoices = ReadonlyMap<string, { change: ScanChange; included: boolean; source: string | undefined }>;
+
+export function scanPreviewChoices(
+  changes: readonly ScanChange[], sources: ReadonlyMap<string, string> | undefined, previous?: ScanChoices,
+): Map<string, { change: ScanChange; included: boolean; source: string | undefined }> {
+  const choices = new Map<string, { change: ScanChange; included: boolean; source: string | undefined }>();
+  for (const change of changes) {
+    const source = sources?.get(change.key);
+    const existing = previous?.get(change.key);
+    const same = existing && existing.source === source && Object.is(existing.change.before, change.before) &&
+      Object.is(existing.change.after, change.after) && existing.change.expectedType === change.expectedType;
+    const included = !previous ? isEmptyScanField(change.before) : Boolean(same && existing.included);
+    choices.set(change.key, { change, included, source });
+  }
+  return choices;
+}
+
 export function isEmptyScanField(value: unknown): value is null | undefined | "" {
   return value === undefined || value === null || value === "";
 }

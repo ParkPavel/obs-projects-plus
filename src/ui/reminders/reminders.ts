@@ -15,10 +15,12 @@ import DateField from "src/ui/components/fields/DateField.svelte";
 import { createTransferLayout, ProjectTransferModal } from "src/ui/projectFiles/transferModal";
 import { settings } from "src/lib/stores/settings";
 import { collectCalendarReminders } from "src/ui/views/Calendar/calendarReminderRules";
+import { CalendarDeliveries } from "src/lib/reminders/calendarDelivery";
 
 const storageKey = "local-reminders.v1";
 const bannerKey = "reminders.desktop-banners";
 const calendarExceptionsKey = "reminders.calendar-exceptions.v1";
+const calendarDeliveriesKey = "reminders.calendar-deliveries.v1";
 const recordLimit = 500;
 const services = new WeakMap<App, Reminders>();
 type ShareSnapshot = { note: Record<string, unknown>; raw: unknown; rule: SharedReminder | undefined };
@@ -73,6 +75,8 @@ export async function setDraftReminder(
 
 class Reminders {
   private records = readReminders(loadAppLocal(storageKey));
+  private readonly calendarDeliveries: CalendarDeliveries;
+  private calendarDay = "";
   private readonly checking = new WeakSet<LocalReminder>();
   private checkingDueEvents = false;
   private alive = true;
@@ -86,7 +90,12 @@ class Reminders {
   private calendarPaths = new Set<string>();
   private calendarExceptions = this.readCalendarExceptions();
 
-  constructor(readonly app: App) {}
+  constructor(readonly app: App) {
+    const stored = loadAppLocal(calendarDeliveriesKey);
+    this.calendarDeliveries = new CalendarDeliveries(stored, this.records, Date.now());
+    const serialized = this.calendarDeliveries.serialize();
+    if (serialized !== (stored ?? "[]")) saveAppLocal(calendarDeliveriesKey, serialized);
+  }
 
   get rows(): readonly LocalReminder[] { return this.records; }
   row(path: string): LocalReminder | undefined { return this.records.find(rule => rule.path === path); }
@@ -139,6 +148,7 @@ class Reminders {
       const calendar = incoming.flatMap(row => {
         if (overridden.has(row.path) || !(this.app.vault.getAbstractFileByPath(row.path) instanceof TFile)) return [];
         const prior = past.get(row.path);
+        if (this.calendarDeliveries.has(row)) return prior?.state === "due" ? [prior] : [];
         if (prior && prior.at === row.at && JSON.stringify(prior.event) === JSON.stringify(row.event)) {
           return [prior.calendar === row.calendar ? prior : { ...prior, calendar: row.calendar! }];
         }
@@ -275,7 +285,7 @@ class Reminders {
 
   eventChanged(file: TFile, data: string): void {
     const rule = this.records.find(row => row.path === file.path);
-    if (!rule?.event && !rule?.shared) return;
+    if (!rule || rule.calendar !== undefined || !rule.event && !rule.shared) return;
     if (this.app.vault.getAbstractFileByPath(file.path) !== file) return;
     this.replaceEvent(rule, this.reconcileFromNote(rule, data, Date.now()));
   }
@@ -289,6 +299,8 @@ class Reminders {
 
   private async checkEvent(rule: LocalReminder, canDeliver: boolean): Promise<void> {
     if ((!rule.event && !rule.shared) || this.checking.has(rule) || !this.alive) return;
+    const calendarRevision = this.appliedCalendarRevision;
+    if (rule.calendar !== undefined && calendarRevision !== this.calendarRevision) return;
     const file = this.app.vault.getAbstractFileByPath(rule.path);
     if (!(file instanceof TFile)) {
       this.replaceEvent(rule, rule.shared ? reconcileSharedReminder(rule, {}, Date.now()) :
@@ -302,11 +314,22 @@ class Reminders {
       const content = await this.app.vault.read(file);
       if (!this.alive || !this.records.includes(rule) || file.path !== rule.path ||
           this.app.vault.getAbstractFileByPath(rule.path) !== file) return;
+      if (rule.calendar !== undefined &&
+          (calendarRevision !== this.calendarRevision || calendarRevision !== this.appliedCalendarRevision)) return;
       const now = Date.now();
       const updated = this.reconcileFromNote(rule, content, now);
+      if (rule.calendar !== undefined && updated !== rule) {
+        this.invalidateCalendar();
+        return;
+      }
       const result = transitionReminders([updated], now, canDeliver);
       this.replaceEvent(rule, result.rows[0] ?? updated);
-      if (result.deliver.length) this.deliver(file);
+      const delivery = result.deliver[0];
+      if (!delivery || this.calendarDeliveries.has(delivery)) return;
+      if (this.calendarDeliveries.remember(delivery, now)) {
+        saveAppLocal(calendarDeliveriesKey, this.calendarDeliveries.serialize());
+      }
+      this.deliver(file);
     } catch {
       // A temporary read failure postpones delivery until the next verification.
     } finally {
@@ -334,6 +357,9 @@ class Reminders {
 
   rename(before: string, after: string): void {
     const matching = (path: string) => path === before || path.startsWith(before + "/");
+    if (this.calendarDeliveries.rename(matching, before, after)) {
+      saveAppLocal(calendarDeliveriesKey, this.calendarDeliveries.serialize());
+    }
     if ([...this.calendarExceptions].some(matching)) {
       this.calendarExceptions = new Set([...this.calendarExceptions].map(path => matching(path) ? after + path.slice(before.length) : path));
       this.saveCalendarExceptions();
@@ -344,6 +370,11 @@ class Reminders {
 
   tick(canDeliver: boolean): void {
     const now = Date.now();
+    const day = new Date(now).toDateString();
+    if (this.calendarDay !== day) {
+      this.calendarDay = day;
+      this.invalidateCalendar();
+    }
     void this.refreshCalendar(now);
     void this.checkDueEvents(now, canDeliver);
     const current = transitionReminders(this.records, now, canDeliver, rule => !rule.event && !rule.shared);
@@ -552,12 +583,25 @@ class ReminderDialog extends ProjectTransferModal {
       }));
     }
     if (!this.reminders.rows.length) body.createEl("p", { text: t("empty") });
-    const rows = [...this.reminders.rows].sort((first, second) => first.at - second.at);
+    const upcoming = this.reminders.rows.filter(row => row.state === "scheduled" && !row.unavailable && !row.sharedIssue);
+    const pending = new Set(upcoming);
+    const history = this.reminders.rows.filter(row => !pending.has(row));
+    this.renderReminderRows(body, "upcoming", upcoming.sort((first, second) => first.at - second.at));
+    this.renderReminderRows(body, "history", history.sort((first, second) => second.at - first.at));
+  }
+
+  private renderReminderRows(body: HTMLElement, title: string, rows: readonly LocalReminder[]): void {
+    if (!rows.length) return;
+    body.createEl("h3", { text: t(title) });
     for (const row of rows) {
+      const target = this.app.vault.getAbstractFileByPath(row.path);
+      const name = target instanceof TFile ? target.basename : row.path.split("/").at(-1) ?? row.path;
       const description = row.sharedIssue ? t(`shared-${row.sharedIssue}`) : row.unavailable ? t("event-unavailable") :
-        `${new Date(row.at).toLocaleString()} · ${t(row.state)}${row.shared ? " · " + t("shared-following") : ""}`;
+        `${new Date(row.at).toLocaleString()} · ${t(row.state === "due" ? "delivered" : row.state)}${row.shared ? " · " + t("shared-following") : ""}`;
       const source = row.calendar === undefined ? "" : " · " + get(i18n).t("reminders.calendar-from-view", { view: row.calendar });
-      new Setting(body).setName(row.path).setDesc(description + source)
+      const setting = new Setting(body).setName(name).setDesc(description + source);
+      setting.nameEl.setAttribute("title", row.path);
+      setting
         .addButton(button => button.setButtonText(t("open-note")).onClick(() => {
           const file = this.app.vault.getAbstractFileByPath(row.path);
           if (!(file instanceof TFile)) return;

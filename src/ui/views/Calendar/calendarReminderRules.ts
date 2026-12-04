@@ -7,6 +7,7 @@ import { applyFilter } from "src/lib/engine/filterEvaluator";
 import { ObsidianFileSystem } from "src/lib/filesystem/obsidian/filesystem";
 import { eventStart, validReminderMinutes, type EventTimeMapping } from "src/lib/reminders/eventTime";
 import type { LocalReminder } from "src/lib/reminders/localReminders";
+import { calendarHistoryAge } from "src/lib/reminders/calendarDelivery";
 import { settings } from "src/lib/stores/settings";
 import { calendarRecordDates } from "./calendarRecordDates";
 import type { CalendarConfig } from "./types";
@@ -24,8 +25,6 @@ export function calendarEventReminderMapping(
   if (fields.some(field => field.name === timeField && field.derived)) return;
   return { dateField, timeField, timezone: config?.timezone ?? "local", ...(writeFormat && { writeFormat }) };
 }
-
-const historyAge = 7 * 24 * 60 * 60 * 1000;
 
 export async function collectCalendarReminders(app: App, now: number): Promise<LocalReminder[]> {
   const { projects, preferences } = get(settings);
@@ -54,7 +53,7 @@ export async function collectCalendarReminders(app: App, now: number): Promise<L
         }
         const properties = cachedProperties.get(record.id);
         const start = properties && eventStart(mapping, properties);
-        if (start === undefined || start < now - historyAge) continue;
+        if (start === undefined || start < now - calendarHistoryAge) continue;
         const at = start - beforeMinutes * 60_000;
         const previous = candidates.get(record.id);
         // Keep a single lead time per event even when its first alert has fired.

@@ -1662,7 +1662,24 @@
         await api.addRecord(record, fields, templatePath, undefined, defaults);
         if (draft.reminder === "view") return;
         const saved = await setDraftReminder(host, record.id, draft.reminder, mapping).catch(() => false);
-        if (!saved) new Notice(get(i18n).t("reminders.draft-reminder-error"));
+        if (!saved) {
+          const writer = get(i18n);
+          const doc = host.workspace.containerEl.ownerDocument;
+          const message = doc.createDocumentFragment();
+          message.append(writer.t("reminders.draft-reminder-error") + " ");
+          const created = host.vault.getAbstractFileByPath(record.id);
+          if (created instanceof TFile) {
+            const retry = message.createEl("button", { text: writer.t("reminders.draft-reminder-retry"), attr: { type: "button" } });
+            retry.addEventListener("click", event => {
+              event.stopPropagation();
+              if (host.vault.getAbstractFileByPath(created.path) === created) {
+                openNoteReminder(host, created, mapping ?? null, () => !dataReadOnly && !readonly);
+              }
+              notice.hide();
+            });
+          }
+          const notice = new Notice(message, 0);
+        }
       },
       dayjs(),
       get(i18n).t("modals.note.create.untitled")
@@ -2046,7 +2063,8 @@
       controller={draftCtl}
       templates={project.templates}
       statusOptions={draftStatusOptions}
-      reminderLeadMinutes={config?.reminderLeadMinutes}
+      reminderLeadMinutes={embedded ? null : config?.reminderLeadMinutes}
+      reminderTimezone={timezoneValue}
       host={$app}
       {fields}
       dateFormat={project.dateFormat}

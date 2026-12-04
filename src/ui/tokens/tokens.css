@@ -818,6 +818,7 @@ body {
 @media (max-width: 30rem) {
   .ppp-transfer-viewport .modal { width: 100%; }
   .ppp-transfer-modal .ppp-transfer-actions .setting-item-control > button { width: 100%; }
+  .ppp-note-scanner .ppp-transfer-actions .setting-item-control > button { width: auto; flex: 1 1 0; min-width: 0; }
 }
 
 /* i2-base-style: on a phone a setting row's name was squeezed to «Н…» and

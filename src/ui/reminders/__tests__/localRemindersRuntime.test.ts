@@ -3,6 +3,10 @@ type Plugin = import("obsidian").Plugin;
 import { loadAppLocal, saveAppLocal } from "src/lib/appStorage";
 import { SHARED_REMINDER_KEY } from "src/lib/reminders/sharedReminder";
 import { installReminders } from "../reminders";
+import { get } from "svelte/store";
+import { settings } from "src/lib/stores/settings";
+import { DEFAULT_PROJECT } from "src/settings/settings";
+import { collectCalendarReminders } from "src/ui/views/Calendar/calendarReminderRules";
 
 jest.mock("obsidian", () => ({
   ...jest.requireActual<typeof import("src/__mocks__/obsidian")>("src/__mocks__/obsidian"),
@@ -14,6 +18,54 @@ jest.mock("src/lib/appStorage", () => ({
   saveAppLocal: jest.fn(),
 }));
 jest.mock("src/ui/components/fields/DateField.svelte", () => ({ __esModule: true, default: jest.fn() }));
+jest.mock("src/ui/views/Calendar/calendarReminderRules", () => ({ collectCalendarReminders: jest.fn() }));
+
+it("keeps a calendar alert silent when its rule changes during the final vault read", async () => {
+  const previous = get(settings);
+  jest.useFakeTimers();
+  jest.mocked(saveAppLocal).mockClear();
+  const unregister: Array<() => void> = [];
+  try {
+    const now = Date.UTC(2026, 11, 4, 12);
+    jest.setSystemTime(now);
+    const path = "Visit.md";
+    const file = Object.assign(Object.create(TFile.prototype) as object, { path });
+    const row = {
+      path, state: "scheduled" as const, calendar: "Day", at: now + 10_000,
+      event: { dateField: "date", timezone: "UTC", beforeMinutes: 0 },
+    };
+    const project = { ...DEFAULT_PROJECT, id: "p", name: "Visits", views: [
+      { id: "calendar", name: "Day", type: "calendar", config: { reminderLeadMinutes: 0 },
+        filter: { conditions: [] }, colors: { conditions: [] }, sort: { criteria: [] } },
+    ] };
+    settings.set({ ...previous, projects: [project] });
+    jest.mocked(collectCalendarReminders).mockResolvedValue([row]);
+    jest.mocked(loadAppLocal).mockReturnValue(null);
+    let readDone!: (data: string) => void;
+    const read = jest.fn(() => new Promise<string>(resolve => { readDone = resolve; }));
+    installReminders({
+      app: {
+        workspace: { containerEl: document.body, onLayoutReady: (run: () => void) => run() },
+        vault: { getAbstractFileByPath: () => file, on: jest.fn(), read },
+      },
+      registerInterval: jest.fn(), registerDomEvent: jest.fn(), registerEvent: jest.fn(),
+      register: (cleanup: () => void) => unregister.push(cleanup),
+    } as unknown as Plugin);
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(saveAppLocal).toHaveBeenLastCalledWith("local-reminders.v1", JSON.stringify([row]));
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(read).toHaveBeenCalledTimes(1);
+    settings.set({ ...previous, projects: [] });
+    readDone(JSON.stringify({ date: new Date(row.at).toISOString() }));
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(saveAppLocal).toHaveBeenLastCalledWith("local-reminders.v1", "[]");
+    expect(jest.mocked(saveAppLocal).mock.calls.some(([, value]) => value?.includes('"state":"due"'))).toBe(false);
+  } finally {
+    unregister.forEach(cleanup => cleanup());
+    settings.set(previous);
+    jest.useRealTimers();
+  }
+});
 
 it("keeps the running reminder bound through rename and retires expired items after restart", () => {
   jest.useFakeTimers();

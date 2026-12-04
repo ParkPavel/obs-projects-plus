@@ -1,8 +1,19 @@
 import { parseScannedCode } from "../scannedCode";
-import { planScanChanges, scanChangesStillApply } from "../scanPatch";
+import { planScanChanges, scanChangesStillApply, scanPreviewChoices } from "../scanPatch";
 import { mapReceiptFields } from "../receiptMapping";
 
 const qr = "t=20261130T1355&s=174.09&fn=0000000000000001&i=0023&fp=0000004819&n=2";
+
+it("keeps explicit choices for unchanged fields and requires approval for new or remapped fields", () => {
+  const total = { key: "receipt_total", before: undefined, after: 174.09 };
+  const same = { key: "receipt_currency", before: undefined, after: "RUB" };
+  const custom = { key: "amount", before: undefined, after: 174.09 };
+  const previous = scanPreviewChoices([total, same, custom], new Map([["amount", "receipt_total"]]));
+  previous.get(total.key)!.included = false;
+  expect([...scanPreviewChoices([total, same, custom, { ...custom, key: "amount2" }],
+    new Map([["amount", "receipt_merchant"], ["amount2", "receipt_total"]]), previous,
+  ).values()].map(row => row.included)).toEqual([false, true, false, false]);
+});
 
 it("detects fiscal QR and retail barcodes in one mode", () => {
   expect(parseScannedCode("auto", qr)?.kind).toBe("receipt");

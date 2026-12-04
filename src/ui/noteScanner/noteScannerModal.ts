@@ -1,7 +1,7 @@
 import { getFrontMatterInfo, parseYaml, requestUrl, Setting, type App, type TFile } from "obsidian";
 import { get } from "svelte/store";
 import { createFrontmatterWriter } from "src/lib/frontmatter/writer";
-import { planScanChanges, isEmptyScanField, scanChangesStillApply, type ScanChange } from "src/lib/noteScanner/scanPatch";
+import { planScanChanges, isEmptyScanField, scanChangesStillApply, scanPreviewChoices, type ScanChange, type ScanChoices } from "src/lib/noteScanner/scanPatch";
 import { parseScannedCode, type ScannedCode, type ScanDraft, type ScanFields, type ScanMode } from "src/lib/noteScanner/scannedCode";
 import { i18n } from "src/lib/stores/i18n";
 import { settings } from "src/lib/stores/settings";
@@ -68,6 +68,11 @@ class NoteScannerModal extends ProjectTransferModal {
   private image!: HTMLImageElement;
   private preview!: HTMLElement;
   private status!: HTMLElement;
+  private body!: HTMLElement;
+  private applyButton!: import("obsidian").ButtonComponent;
+  private applyPreview: (() => void) | undefined;
+  private previewChoices: ScanChoices | undefined;
+  private includeReceiptItems = true;
   private readImage!: ReturnType<typeof createScanImageReader>;
   private currentDraft: ScanDraft;
   private receiptReference: ScanFields | undefined;
@@ -90,11 +95,13 @@ class NoteScannerModal extends ProjectTransferModal {
     this.alive = true;
     this.setTitle(t("title"));
     const { body, actions } = createTransferLayout(this.contentEl);
+    this.contentEl.addClass("ppp-note-scanner");
+    this.body = body;
     const scratch = body.createDiv({ attr: { hidden: true } });
     this.readImage = createScanImageReader(scratch.createEl("canvas"));
     this.image = scratch.createEl("img", { attr: { alt: "" } });
     body.createEl("p", { text: t("target", { name: "file" in this.target ? this.target.file.path : this.target.label }) });
-    this.status = body.createEl("p", { cls: "ppp-transfer-status", attr: { role: "status", "aria-live": "polite" } });
+    this.status = actions.createEl("p", { cls: "ppp-transfer-status", attr: { role: "status", "aria-live": "polite" } });
     this.status.hidden = true;
 
     new Setting(body).setName(t("type")).addDropdown(dropdown => {
@@ -105,13 +112,16 @@ class NoteScannerModal extends ProjectTransferModal {
           this.clearPreview();
           this.camera?.stop();
           upceSetting.settingEl.hidden = this.kind !== "product";
-          receiptSetting.settingEl.hidden = this.kind === "product";
-          pasteReceipt.hidden = this.kind === "product";
+          receiptImport.hidden = this.kind === "product";
         });
     });
-    new Setting(body).setName(t("camera")).setDesc(t("camera-description"))
-      .addButton(button => button.setButtonText(t("start-camera")).onClick(() => void this.startCamera()))
-      .addButton(button => button.setButtonText(t("stop-camera")).onClick(() => this.camera?.stop()));
+    let cameraButton: import("obsidian").ButtonComponent | undefined;
+    new Setting(body).setName(t("camera")).setDesc(t("camera-description")).addButton(button => {
+      cameraButton = button.setButtonText(t("start-camera")).onClick(() => {
+        if (this.camera?.active) this.camera.stop();
+        else void this.startCamera();
+      });
+    });
     this.cameraSetting = new Setting(body).setName(t("camera-device")).addDropdown(dropdown => {
       this.cameraChoice = dropdown;
       dropdown.selectEl.setAttribute("aria-label", t("camera-device"));
@@ -130,19 +140,23 @@ class NoteScannerModal extends ProjectTransferModal {
     });
     this.video.muted = true;
     this.video.hidden = true;
-    this.camera = new ScannerCamera(this.video, () => this.report("camera-unavailable"));
+    this.camera = new ScannerCamera(this.video, () => this.report("camera-unavailable"), enabled => {
+      cameraButton?.setButtonText(t(enabled ? "stop-camera" : "start-camera"));
+    });
     this.photoButton = new ScanFileButton({
       target: new Setting(body).setName(t("photo")).controlEl,
       props: { label: t("select-photo"), accept: "image/*", onSelect: (file: File) => { void this.readPhoto(file); } },
     });
-    const receiptSetting = new Setting(body).setName(t("receipt-file"));
+    const receiptImport = body.createEl("details", { cls: "ppp-transfer-disclosure" });
+    receiptImport.createEl("summary", { text: t("receipt-file") });
+    const receiptSetting = new Setting(receiptImport);
     this.receiptButton = new ScanFileButton({
       target: receiptSetting.controlEl,
       props: { label: t("choose-json"), accept: ".json,application/json", onSelect: (file: File) => {
         void this.readReceipt(() => file.size <= MAX_RECEIPT_JSON_BYTES ? file.text() : "");
       } },
     });
-    const pasteReceipt = body.createEl("details", { cls: "ppp-transfer-disclosure" });
+    const pasteReceipt = receiptImport.createEl("details", { cls: "ppp-transfer-disclosure" });
     pasteReceipt.createEl("summary", { text: t("receipt-paste") });
     let receiptInput: import("obsidian").TextAreaComponent;
     new Setting(pasteReceipt).setName(t("receipt-json-input")).addTextArea(input => {
@@ -183,7 +197,12 @@ class NoteScannerModal extends ProjectTransferModal {
       if (this.manualField?.syncForSubmit()) inspect();
     }));
     this.preview = body.createDiv();
-    new Setting(actions).addButton(button => button.setButtonText(get(i18n).t("common.cancel")).onClick(() => this.close()));
+    new Setting(actions)
+      .addButton(button => button.setButtonText(get(i18n).t("common.cancel")).onClick(() => this.close()))
+      .addButton(button => {
+        this.applyButton = button.setButtonText(t("apply")).setCta().onClick(() => this.applyPreview?.());
+        button.buttonEl.hidden = true;
+      });
   }
 
   onClose(): void {
@@ -206,8 +225,14 @@ class NoteScannerModal extends ProjectTransferModal {
     this.status.hidden = !key;
   }
 
-  private clearPreview() {
+  private clearPreview(continuation = false) {
     this.previewSession++;
+    this.applyPreview = undefined;
+    this.applyButton.buttonEl.hidden = true;
+    if (!continuation) {
+      this.previewChoices = undefined;
+      this.includeReceiptItems = true;
+    }
     this.portionField?.$destroy();
     this.portionField = undefined;
     this.mappingInputs.forEach(input => input.$destroy());
@@ -342,7 +367,7 @@ class NoteScannerModal extends ProjectTransferModal {
       this.receiptMappings = rows;
       this.rememberMappings = remember;
       saveAppLocal(this.profileKey, remember && rows.length ? JSON.stringify(rows) : null);
-      void this.showPreview(code, undefined, receipt);
+      void this.showPreview(code, undefined, receipt, true);
     }));
     return sourcesByDestination;
   }
@@ -351,7 +376,7 @@ class NoteScannerModal extends ProjectTransferModal {
     if (!this.alive || this.kind === "product") return false;
     this.camera?.stop();
     const reference = this.receiptReference;
-    this.clearPreview();
+    this.clearPreview(Boolean(reference));
     const request = this.previewSession;
     try {
       const input = await loadText();
@@ -363,7 +388,7 @@ class NoteScannerModal extends ProjectTransferModal {
         return false;
       }
       const fields = { ...receipt.fields, ...reference };
-      return await this.showPreview({ kind: "receipt", fields }, undefined, receipt);
+      return await this.showPreview({ kind: "receipt", fields }, undefined, receipt, Boolean(reference));
     } catch {
       if (this.alive && request === this.previewSession) this.report("receipt-file-invalid");
       return false;
@@ -387,10 +412,9 @@ class NoteScannerModal extends ProjectTransferModal {
       markdown: receiptTable(receipt, [t("receipt-item-name"), t("receipt-quantity"), t("receipt-price"), t("receipt-line-total")]),
     };
     if (!("file" in this.target)) {
-      let include = true;
       new Setting(this.preview).setName(t("receipt-append")).addToggle(toggle =>
-        toggle.setValue(true).onChange(value => { include = value; }));
-      return () => include ? section : null;
+        toggle.setValue(this.includeReceiptItems).onChange(value => { this.includeReceiptItems = value; }));
+      return () => this.includeReceiptItems ? section : null;
     }
     const file = this.target.file;
     const matching = sameFiscalReceipt(current, section.fields);
@@ -447,7 +471,7 @@ class NoteScannerModal extends ProjectTransferModal {
         .addDropdown(dropdown => dropdown.addOption("", t("confirm-basis")).addOption("g", t("unit-g"))
           .addOption("ml", t("unit-ml")).onChange(value => {
             if (value === "g" || value === "ml") {
-              void this.showPreview(code, { ...product, product_nutrition_unit: value });
+              void this.showPreview(code, { ...product, product_nutrition_unit: value }, undefined, true);
             }
           }));
     }
@@ -507,14 +531,14 @@ class NoteScannerModal extends ProjectTransferModal {
         this.report("catalogue-not-found");
         return;
       }
-      await this.showPreview(code, result);
+      await this.showPreview(code, result, undefined, true);
     } catch {
       if (this.alive && session === this.previewSession) this.report("catalogue-failed");
     }
   }
 
-  private async showPreview(code: ScannedCode, remote?: ScanFields, receipt?: ElectronicReceipt): Promise<boolean> {
-    this.clearPreview();
+  private async showPreview(code: ScannedCode, remote?: ScanFields, receipt?: ElectronicReceipt, continuation = false): Promise<boolean> {
+    this.clearPreview(continuation);
     if (code.kind === "receipt" && !receipt) this.receiptReference = code.fields;
     const session = this.previewSession;
     try {
@@ -527,7 +551,7 @@ class NoteScannerModal extends ProjectTransferModal {
         return false;
       }
       const product = code.kind === "product" ? remote ?? this.findLocalProduct(code, current) : undefined;
-      this.preview.createEl("h3", { text: t("preview") });
+      const heading = this.preview.createEl("h3", { text: t("preview"), attr: { tabindex: "-1" } });
       if (!product && !receipt) this.preview.createEl("p", { text: t(code.kind === "receipt" ? "receipt-missing" : "product-missing") });
       if (code.kind === "product") this.addProductTools(code, product, session);
       const mapped = code.kind === "receipt" ? mapReceiptFields(code.fields, receipt, this.receiptMappings) : undefined;
@@ -539,12 +563,15 @@ class NoteScannerModal extends ProjectTransferModal {
       };
       const { changes, blocked } = planScanChanges({ ...code.fields, ...product, ...mapped?.mapped }, current, this.schemas(), mapped?.types);
       const selectedSection = receipt ? this.addReceiptTools(receipt, current, session) : undefined;
+      const choices = scanPreviewChoices(changes, sources, this.previewChoices);
+      this.previewChoices = choices;
       if (blocked.length) this.preview.createEl("p", { text: t("blocked", { fields: blocked.map(label).join(", ") }) });
       if (!changes.length && !selectedSection) {
         this.preview.createEl("p", { text: t("no-changes") });
+        this.revealPreview(heading);
         return true;
       }
-      const selected = new Set(changes.filter(change => isEmptyScanField(change.before)));
+      const selected = new Set(changes.filter(change => choices.get(change.key)?.included));
       let busy = false;
       const controls = changes.map(change => ({
         change,
@@ -552,8 +579,7 @@ class NoteScannerModal extends ProjectTransferModal {
           .setDesc(isEmptyScanField(change.before) ? String(change.after) :
             t("replacement", { before: String(change.before), after: String(change.after) })),
       }));
-      const applySetting = new Setting(this.preview);
-      applySetting.addButton(apply => {
+      const apply = this.applyButton;
         const toggles = controls.map(({ change, setting }) => {
           let toggleControl: import("obsidian").ToggleComponent | undefined;
           setting.addToggle(toggle => {
@@ -561,6 +587,8 @@ class NoteScannerModal extends ProjectTransferModal {
             toggle.setTooltip(label(change.key)).setValue(selected.has(change)).onChange(enabled => {
               if (enabled) selected.add(change);
               else selected.delete(change);
+              const choice = choices.get(change.key);
+              if (choice) choice.included = enabled;
               apply.setDisabled(selected.size === 0 && !selectedSection);
             });
           });
@@ -579,7 +607,7 @@ class NoteScannerModal extends ProjectTransferModal {
               return;
             }
             if (this.alive && session === this.previewSession) {
-              if (receipt && "file" in this.target) await this.showPreview(code, undefined, receipt);
+              if (receipt && "file" in this.target) await this.showPreview(code, undefined, receipt, true);
               else this.close();
             }
           } catch {
@@ -592,13 +620,20 @@ class NoteScannerModal extends ProjectTransferModal {
             busy = false;
           }
         };
-        apply.setButtonText(t("apply")).setCta().setDisabled(selected.size === 0 && !selectedSection).onClick(() => void applySelected());
-      });
+      this.applyPreview = () => void applySelected();
+      apply.setDisabled(selected.size === 0 && !selectedSection);
+      apply.buttonEl.hidden = false;
+      this.revealPreview(heading);
       return true;
     } catch {
       if (this.alive && session === this.previewSession) this.report("target-unavailable");
       return false;
     }
+  }
+
+  private revealPreview(heading: HTMLElement): void {
+    heading.focus({ preventScroll: true });
+    this.body.scrollTop += heading.getBoundingClientRect().top - this.body.getBoundingClientRect().top;
   }
 
   private async apply(code: ScannedCode, changes: ScanChange[], session: number, section?: ScanDraft["section"] | null) {

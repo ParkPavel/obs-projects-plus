@@ -1,6 +1,12 @@
 ﻿{
     "translation": {
         "reminders": {
+            "draft-reminder-preview": "Час нагадування · {{when}}",
+            "draft-reminder-past": "Час нагадування вже минув.",
+            "draft-reminder-retry": "Налаштувати нагадування",
+            "upcoming": "Найближчі",
+            "history": "Історія",
+            "delivered": "Показано в Obsidian",
             "draft-reminder-error": "Нотатку створено. Не вдалося зберегти нагадування.",
             "calendar-default": "Нагадування календаря",
             "calendar-off": "Вимкнено",
@@ -1306,7 +1312,7 @@
                 },
                 "popup": {
                     "today": "Сьогодні",
-                    "empty-hint": "Натисніть кнопку нижче для створення"
+                    "empty-hint": "Виберіть «Нова нотатка», щоб додати подію"
                 },
                 "agenda": {
                     "title": "Агенда",

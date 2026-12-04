@@ -61,7 +61,7 @@
   }
 
   $: formattedDate = formatDateForDisplay(date, project) ?? date.format('D MMMM YYYY');
-  $: dayOfWeek = date.format('dddd');
+  $: dayOfWeek = date.locale(($i18n.language || "en").toLowerCase()).format("dddd");
   $: isToday = date.isSame(
     (config?.timezone && config.timezone !== "local" ? dayjs().tz(config.timezone) : dayjs()), 'day'
   );

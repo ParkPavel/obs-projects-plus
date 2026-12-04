@@ -1,6 +1,12 @@
 ﻿{
     "translation": {
         "reminders": {
+            "draft-reminder-preview": "Время напоминания · {{when}}",
+            "draft-reminder-past": "Время напоминания уже прошло.",
+            "draft-reminder-retry": "Настроить напоминание",
+            "upcoming": "Ближайшие",
+            "history": "История",
+            "delivered": "Показано в Obsidian",
             "draft-reminder-error": "Заметка создана. Сохранить напоминание не удалось.",
             "calendar-default": "Напоминание календаря",
             "calendar-off": "Выключено",
@@ -1639,7 +1645,7 @@
                 },
                 "popup": {
                     "today": "Сегодня",
-                    "empty-hint": "Нажмите кнопку ниже, чтобы создать"
+                    "empty-hint": "Выберите «Новая заметка», чтобы добавить событие"
                 },
                 "duplicate": {
                     "title": "Выберите даты для дублирования",

@@ -27,11 +27,11 @@
   import { isMobile } from "src/lib/stores/ui";
   import DateField from "src/ui/components/fields/DateField.svelte";
   import { isImeKey, recordImeCompositionEnd } from "src/ui/components/fields/draftController";
-  import { reminderLeadTimes, validReminderMinutes } from "src/lib/reminders/eventTime";
+  import { eventStart, reminderLeadTimes, validReminderMinutes } from "src/lib/reminders/eventTime";
   import { toNumber } from "src/lib/engine/numeric";
   import CalendarDraftProperties from "./CalendarDraftProperties.svelte";
   import NoteSuggestions from "src/ui/components/NoteSuggestions.svelte";
-  import { conflictingDraftFields, draftNeedsSeparateEnd, hasComputedDraftTime, draftFileName, suggestedDraftFields, type CalendarDraft, type CalendarDraftController } from "./calendarDraft";
+  import { conflictingDraftFields, draftNeedsSeparateEnd, hasComputedDraftTime, draftFileName, draftPayload, suggestedDraftFields, type CalendarDraft, type CalendarDraftController } from "./calendarDraft";
 
   export let controller: CalendarDraftController;
   export let templates: readonly string[] = [];
@@ -46,6 +46,7 @@
   export let returnFocus: HTMLElement | null = null;
   export let onConfirm: () => void;
   export let reminderLeadMinutes: number | null | undefined = undefined;
+  export let reminderTimezone = "local";
   export let host: App | undefined = undefined;
   export let fields: readonly DataField[] = [];
   export let dateFormat: DateFormatConfig | undefined = undefined;
@@ -61,7 +62,7 @@
   let typedName = "";
   let typedIcon = "";
   let typedStatus = "";
-  let colorOpen = $isMobile;
+  let colorOpen = false;
   let colorTrigger: HTMLButtonElement;
   let sheetSize: number | null = null;
   let resizePointer: { id: number; startY: number; startSize: number; parentHeight: number } | null = null;
@@ -74,7 +75,7 @@
     if (!d || d.session === seeded) return;
     seeded = d.session;
     composing = false;
-    colorOpen = $isMobile;
+    colorOpen = false;
     typedName = d.name;
     typedIcon = d.icon;
     typedStatus = d.status;
@@ -90,7 +91,18 @@
   $: problem = mappingProblem || (draft ? nameProblem(draftFileName({ ...draft, name: typedName }, untitled)) : "");
   $: computed = draft ? computedOf(draft) : [];
   $: suggestions = draft ? suggestedDraftFields(draft) : [];
+  function reminderLabel(minutes: number): string {
+    return minutes === 0 ? $i18n.t("reminders.calendar-at-start") : $i18n.t("reminders.calendar-lead", { minutes });
+  }
   $: canChooseReminder = !!draft && draft.hasTime && draft.mapping.start !== "name" && !readonlyTime;
+  $: reminderAt = draft && canChooseReminder ? previewReminder(draft, reminderLeadMinutes, reminderTimezone, dateFormat?.writeFormat) : undefined;
+  function previewReminder(d: CalendarDraft, lead: number | null | undefined, timezone: string, writeFormat?: string): number | undefined {
+    const minutes = d.reminder === "view" ? lead : d.reminder;
+    if (!validReminderMinutes(minutes)) return;
+    const values = draftPayload(d, d.start, "").values;
+    const start = eventStart({ dateField: d.mapping.start, timeField: d.mapping.startTime, timezone, ...(writeFormat && { writeFormat }) }, values);
+    if (start !== undefined) return start - minutes * 60_000;
+  }
   $: writable = (name: string | undefined) => !!name && !computed.includes(name);
   $: inheritedDone = !!draft?.templatePath && !!draft.mapping.check
     && draft.prefill[draft.mapping.check] === undefined && !draft.edited.includes("done");
@@ -345,6 +357,33 @@
         />
       </div>
 
+      {#if canChooseReminder || validReminderMinutes(reminderLeadMinutes)}
+        <label class="ppp-draft-sheet__field ppp-draft-sheet__field--wide">
+          <span class="ppp-draft-sheet__caption">{$i18n.t("reminders.calendar-default")}</span>
+          <select value={String(draft.reminder)} disabled={state.saving} on:change={(event) => {
+            const value = event.currentTarget.value;
+            const lead = toNumber(value);
+            if (value === "view" || value === "off") controller.edit({ reminder: value });
+            else if (validReminderMinutes(lead)) controller.edit({ reminder: lead });
+          }}>
+            <option value="view">
+              {$i18n.t("reminders.calendar-use-rule")} · {canChooseReminder && validReminderMinutes(reminderLeadMinutes)
+                ? reminderLabel(reminderLeadMinutes) : $i18n.t("reminders.calendar-off")}
+            </option>
+            <option value="off">{$i18n.t("reminders.calendar-off")}</option>
+            {#each reminderLeadTimes as minutes}
+              <option value={String(minutes)} disabled={!canChooseReminder}>{reminderLabel(minutes)}</option>
+            {/each}
+          </select>
+          {#if reminderAt !== undefined}
+            <span class="ppp-draft-sheet__caption">
+              {reminderAt <= Date.now() ? $i18n.t("reminders.draft-reminder-past") :
+                $i18n.t("reminders.draft-reminder-preview", { when: new Date(reminderAt).toLocaleString() })}
+            </span>
+          {/if}
+        </label>
+      {/if}
+
       {#if writable(draft.mapping.status)}
         <div class="ppp-draft-sheet__field ppp-draft-sheet__field--clearable">
           <label class="ppp-draft-sheet__caption" for="{uid}-status">{$i18n.t("views.calendar.draft.status")}</label>
@@ -438,23 +477,6 @@
       {/if}
     </div>
 
-    {#if canChooseReminder || validReminderMinutes(reminderLeadMinutes)}
-      <label class="ppp-draft-sheet__field">
-        <span class="ppp-draft-sheet__caption">{$i18n.t("reminders.calendar-default")}</span>
-        <select value={String(draft.reminder)} disabled={state.saving} on:change={(event) => {
-          const value = event.currentTarget.value;
-          const lead = toNumber(value);
-          if (value === "view" || value === "off") controller.edit({ reminder: value });
-          else if (validReminderMinutes(lead)) controller.edit({ reminder: lead });
-        }}>
-          <option value="view">{$i18n.t("reminders.calendar-use-rule")}</option>
-          <option value="off">{$i18n.t("reminders.calendar-off")}</option>
-          {#each reminderLeadTimes as minutes}
-            <option value={String(minutes)} disabled={!canChooseReminder}>{minutes === 0 ? $i18n.t("reminders.calendar-at-start") : $i18n.t("reminders.calendar-lead", { minutes })}</option>
-          {/each}
-        </select>
-      </label>
-    {/if}
     <NoteSuggestions entries={suggestions} excluded={draft.skippedPrefill} disabled={state.saving} toggle={controller.toggleSuggestedField} />
     {#if host}
       <CalendarDraftProperties bind:this={customFields} {host} {controller} {fields} {dateFormat} />

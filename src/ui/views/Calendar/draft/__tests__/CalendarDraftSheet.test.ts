@@ -116,21 +116,21 @@ describe("CalendarDraftSheet — there at once, and not in the way", () => {
     } finally { measure.mockRestore(); }
   });
 
-  it("starts with an expanded inline palette and can collapse and reopen it", async () => {
+  it("starts with the palette collapsed and opens it inside the form when requested", async () => {
     isMobile.set(true);
     const m = mount();
     begin(m.ctl);
     await tick();
     const colorButton = m.container.querySelector<HTMLButtonElement>(".ppp-draft-sheet__color > button")!;
-    expect(colorButton).toHaveAttribute("aria-expanded", "true");
+    expect(colorButton).toHaveAttribute("aria-expanded", "false");
+    expect(m.container.querySelector(".color-picker--inline")).toBeNull();
+    await fireEvent.click(colorButton);
+    await tick();
     expect(m.container.querySelector(".color-picker--inline")).not.toBeNull();
+    expect(m.container.querySelectorAll(".color-picker .palette-label").length).toBe(3);
     await fireEvent.click(colorButton);
     await tick();
     expect(m.container.querySelector(".color-picker")).toBeNull();
-    await fireEvent.click(colorButton);
-    await tick();
-    expect(m.container.querySelector(".color-picker")).not.toBeNull();
-    expect(m.container.querySelectorAll(".color-picker .palette-label").length).toBe(3);
     m.unmount(); isMobile.set(false);
   });
 

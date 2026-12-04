@@ -8,7 +8,11 @@ export class ScannerCamera {
   private readonly document: Document;
   private readonly view: Window | null;
 
-  constructor(private readonly video: HTMLVideoElement, private readonly unavailable: () => void) {
+  constructor(
+    private readonly video: HTMLVideoElement,
+    private readonly unavailable: () => void,
+    private readonly activationChanged: (active: boolean) => void = () => undefined,
+  ) {
     this.document = video.ownerDocument;
     this.view = this.document.defaultView;
     this.document.addEventListener("visibilitychange", this.onVisibility);
@@ -49,6 +53,7 @@ export class ScannerCamera {
     const generation = this.generation;
     this.blurred = false;
     this.pending = true;
+    this.activationChanged(true);
     try {
       const video = deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: "environment" } };
       const stream = await view.navigator.mediaDevices.getUserMedia({ audio: false, video });
@@ -77,7 +82,10 @@ export class ScannerCamera {
       if (generation === this.generation) this.onEnded();
       return false;
     } finally {
-      if (generation === this.generation) this.pending = false;
+      if (generation === this.generation) {
+        this.pending = false;
+        this.activationChanged(this.active);
+      }
     }
   }
 
@@ -107,6 +115,7 @@ export class ScannerCamera {
     this.stream = undefined;
     this.video.srcObject = null;
     this.video.hidden = true;
+    this.activationChanged(false);
   }
 
   dispose(): void {

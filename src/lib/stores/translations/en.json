@@ -1,6 +1,12 @@
 ﻿{
     "translation": {
         "reminders": {
+            "draft-reminder-preview": "Reminder time: {{when}}",
+            "draft-reminder-past": "The reminder time has passed.",
+            "draft-reminder-retry": "Set reminder",
+            "upcoming": "Upcoming",
+            "history": "History",
+            "delivered": "Shown in Obsidian",
             "draft-reminder-error": "The note was created, but its reminder could not be saved.",
             "calendar-default": "Calendar reminder",
             "calendar-off": "Off",
@@ -1238,7 +1244,7 @@
                 },
                 "popup": {
                     "today": "Today",
-                    "empty-hint": "Click button below to create"
+                    "empty-hint": "Choose New note to add an event"
                 },
                 "duplicate": {
                     "title": "Select dates to duplicate",

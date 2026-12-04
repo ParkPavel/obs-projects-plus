@@ -1,6 +1,12 @@
 ﻿{
     "translation": {
         "reminders": {
+            "draft-reminder-preview": "提醒时间：{{when}}",
+            "draft-reminder-past": "提醒时间已过。",
+            "draft-reminder-retry": "设置提醒",
+            "upcoming": "即将到期",
+            "history": "历史记录",
+            "delivered": "已在 Obsidian 显示",
             "draft-reminder-error": "笔记已创建，但无法保存提醒。",
             "calendar-default": "日历提醒",
             "calendar-off": "关闭",
@@ -1287,7 +1293,7 @@
                 },
                 "popup": {
                     "today": "今天",
-                    "empty-hint": "点击下方按钮创建"
+                    "empty-hint": "选择“新建笔记”以添加事件"
                 },
                 "agenda": {
                     "title": "日程",
