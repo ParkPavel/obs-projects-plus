@@ -580,46 +580,44 @@ class NoteScannerModal extends ProjectTransferModal {
             t("replacement", { before: String(change.before), after: String(change.after) })),
       }));
       const apply = this.applyButton;
-        const toggles = controls.map(({ change, setting }) => {
-          let toggleControl: import("obsidian").ToggleComponent | undefined;
-          setting.addToggle(toggle => {
-            toggleControl = toggle;
-            toggle.setTooltip(label(change.key)).setValue(selected.has(change)).onChange(enabled => {
-              if (enabled) selected.add(change);
-              else selected.delete(change);
-              const choice = choices.get(change.key);
-              if (choice) choice.included = enabled;
-              apply.setDisabled(selected.size === 0 && !selectedSection);
-            });
+      const toggles: import("obsidian").ToggleComponent[] = [];
+      for (const { change, setting } of controls) {
+        setting.addToggle(toggle => {
+          toggles.push(toggle);
+          toggle.setTooltip(label(change.key)).setValue(selected.has(change)).onChange(enabled => {
+            if (enabled) selected.add(change);
+            else selected.delete(change);
+            const choice = choices.get(change.key);
+            if (choice) choice.included = enabled;
+            apply.setDisabled(selected.size === 0 && !selectedSection);
           });
-          return toggleControl;
         });
-        const applySelected = async () => {
-          if (busy || (!selected.size && !selectedSection) || session !== this.previewSession) return;
-          busy = true;
-          apply.setDisabled(true);
-          toggles.forEach(toggle => { toggle?.setDisabled(true); });
-          try {
-            if (!await this.apply(code, [...selected], session, selectedSection?.())) {
-              this.report("receipt-save-fields");
-              apply.setDisabled(false);
-              toggles.forEach(toggle => { toggle?.setDisabled(false); });
-              return;
-            }
-            if (this.alive && session === this.previewSession) {
-              if (receipt && "file" in this.target) await this.showPreview(code, undefined, receipt, true);
-              else this.close();
-            }
-          } catch {
-            if (this.alive && session === this.previewSession) {
-              this.report("write-failed");
-              apply.setDisabled(false);
-              toggles.forEach(toggle => { toggle?.setDisabled(false); });
-            }
-          } finally {
-            busy = false;
+      }
+      const showWriteError = (key: string) => {
+        this.report(key);
+        apply.setDisabled(false);
+        toggles.forEach(toggle => { toggle.setDisabled(false); });
+      };
+      const applySelected = async () => {
+        if (busy || (!selected.size && !selectedSection) || session !== this.previewSession) return;
+        busy = true;
+        apply.setDisabled(true);
+        toggles.forEach(toggle => { toggle.setDisabled(true); });
+        try {
+          const written = await this.apply(code, [...selected], session, selectedSection?.());
+          if (!this.alive || session !== this.previewSession) return;
+          if (!written) {
+            showWriteError("receipt-save-fields");
+            return;
           }
-        };
+          if (receipt && "file" in this.target) await this.showPreview(code, undefined, receipt, true);
+          else this.close();
+        } catch {
+          if (this.alive && session === this.previewSession) showWriteError("write-failed");
+        } finally {
+          busy = false;
+        }
+      };
       this.applyPreview = () => void applySelected();
       apply.setDisabled(selected.size === 0 && !selectedSection);
       apply.buttonEl.hidden = false;

@@ -101,7 +101,7 @@
     if (!validReminderMinutes(minutes)) return;
     const values = draftPayload(d, d.start, "").values;
     const start = eventStart({ dateField: d.mapping.start, timeField: d.mapping.startTime, timezone, ...(writeFormat && { writeFormat }) }, values);
-    if (start !== undefined) return start - minutes * 60_000;
+    return start === undefined ? undefined : start - minutes * 60_000;
   }
   $: writable = (name: string | undefined) => !!name && !computed.includes(name);
   $: inheritedDone = !!draft?.templatePath && !!draft.mapping.check
