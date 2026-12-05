@@ -57,7 +57,9 @@ export function installReminders(plugin: Plugin): void {
       project.views.some(view => view.type === "calendar" && validReminderMinutes(view.config?.["reminderLeadMinutes"])),
     ));
   }));
-  app.workspace.onLayoutReady?.(() => { reminders.startCalendar(); void reminders.restoreEventTimes(); });
+  const start = () => { reminders.startCalendar(); void reminders.restoreEventTimes(); };
+  if (app.workspace.layoutReady) start();
+  else app.workspace.onLayoutReady?.(start);
   plugin.register(() => { reminders.dispose(); services.delete(app); });
   reminders.tick(false);
 }
