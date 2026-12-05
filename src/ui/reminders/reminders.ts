@@ -57,9 +57,7 @@ export function installReminders(plugin: Plugin): void {
       project.views.some(view => view.type === "calendar" && validReminderMinutes(view.config?.["reminderLeadMinutes"])),
     ));
   }));
-  const start = () => { reminders.startCalendar(); void reminders.restoreEventTimes(); };
-  if (app.workspace.layoutReady) start();
-  else app.workspace.onLayoutReady?.(start);
+  app.workspace.onLayoutReady?.(() => reminders.startCalendar());
   plugin.register(() => { reminders.dispose(); services.delete(app); });
   reminders.tick(false);
 }
@@ -122,7 +120,11 @@ class Reminders {
     saveAppLocal(calendarExceptionsKey, JSON.stringify([...this.calendarExceptions]));
   }
 
-  startCalendar(): void { this.calendarReady = true; }
+  startCalendar(): void {
+    if (this.calendarReady || !this.alive) return;
+    this.calendarReady = true;
+    void this.restoreEventTimes();
+  }
   setCalendarEnabled(enabled: boolean): void {
     this.calendarEnabled = enabled;
     this.invalidateCalendar();
@@ -378,6 +380,7 @@ class Reminders {
   }
 
   tick(canDeliver: boolean): void {
+    if (!this.calendarReady && this.app.workspace.layoutReady) this.startCalendar();
     const now = Date.now();
     const day = new Date(now).toDateString();
     if (this.calendarDay !== day) {

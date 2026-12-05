@@ -646,8 +646,8 @@ export default class ProjectsPlusPlugin extends Plugin {
       },
     );
     this.propertiesManager = propertiesManager;
-    if (this.app.workspace.layoutReady) propertiesManager.start();
-    else this.app.workspace.onLayoutReady(() => propertiesManager.start());
+    propertiesManager.start();
+    this.app.workspace.onLayoutReady(() => propertiesManager.schedule());
     // Reading mode re-renders sections; re-place the block after it does.
     this.registerMarkdownPostProcessor(() => propertiesManager.schedule());
     startupReport.mark("onload end");
