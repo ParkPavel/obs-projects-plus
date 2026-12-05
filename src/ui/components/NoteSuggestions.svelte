@@ -13,7 +13,10 @@
     {#each entries as [key, value] (key)}
       <label>
         <input type="checkbox" checked={!excluded.includes(key)} on:change={(event) => toggle(key, event.currentTarget.checked)} />
-        <span>{key} · {typeof value === "boolean" ? $i18n.t(value ? "views.calendar.draft.suggestion-yes" : "views.calendar.draft.suggestion-no") : value}</span>
+        <span class="suggestion">
+          <span>{key}</span>
+          <span class="suggestion-value">{typeof value === "boolean" ? $i18n.t(value ? "views.calendar.draft.suggestion-yes" : "views.calendar.draft.suggestion-no") : value}</span>
+        </span>
       </label>
     {/each}
   </fieldset>
@@ -34,4 +37,6 @@
     align-items: flex-start;
     overflow-wrap: anywhere;
   }
+  .suggestion { display: grid; gap: 0.125em; min-inline-size: 0; }
+  .suggestion-value { color: var(--text-muted); font-size: var(--font-ui-small); }
 </style>

@@ -229,7 +229,7 @@
         {/if}
       {/each}
       {#if !readonly && project}
-        <TableNewRow openSignal={newRowSignal} contextKey={createContext} save={createRow} suggestions={suggestNoteProperties(creationConditions, fields)} />
+        <TableNewRow openSignal={newRowSignal} contextKey={createContext} save={createRow} suggestions={suggestNoteProperties(creationConditions, fields, project)} />
       {/if}
       {#if showFooter}
         <span class="ppp-t2-footer-spacer" />

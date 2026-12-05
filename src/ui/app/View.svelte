@@ -26,6 +26,8 @@
   import { openRecord } from "src/lib/record/openRecord";
   import { app as obsidianApp } from "src/lib/stores/obsidian";
   import { get } from "svelte/store";
+  import { onMount } from "svelte";
+  import { TFile } from "obsidian";
 
   /**
    * Specify the project.
@@ -259,6 +261,24 @@
   let peekExternalProjectId: string | undefined = undefined;
   let lastPeekInvalidation = -1;
   let peekFetchToken = 0;
+  let renamedPeek: { file: TFile; path: string } | undefined;
+
+  onMount(() => {
+    const vault = get(obsidianApp).vault;
+    const renameRef = vault?.on?.("rename", (file, oldPath) => {
+      const target = get(recordPeek);
+      if (!(file instanceof TFile) || target?.id !== oldPath || !peekWritable) return;
+      renamedPeek = { file, path: file.path };
+      recordPeek.set({ ...target, id: file.path });
+    });
+    const deleteRef = vault?.on?.("delete", file => {
+      if (renamedPeek?.file === file) renamedPeek = undefined;
+    });
+    return () => {
+      if (renameRef) vault.offref(renameRef);
+      if (deleteRef) vault.offref(deleteRef);
+    };
+  });
 
   $: {
     const targetProjectId = $recordPeek?.projectId;
@@ -295,7 +315,13 @@
           externalFrame: peekExternalFrame,
         });
 
-  $: peeked = peekResolution && peekResolution.kind === "ready" ? peekResolution.record : null;
+  $: if (renamedPeek && (renamedPeek.path !== $recordPeek?.id || peekResolution?.kind === "ready")) {
+    renamedPeek = undefined;
+  }
+  $: waitingForRename = renamedPeek !== undefined &&
+    get(obsidianApp).vault.getAbstractFileByPath(renamedPeek.path) === renamedPeek.file;
+  $: peeked = peekResolution?.kind === "ready" ? peekResolution.record :
+    waitingForRename && renamedPeek ? { id: renamedPeek.path, values: {} } : null;
   /** The fields that describe `peeked` — the owning frame's, own or external. */
   $: peekFields = peekResolution && peekResolution.kind === "ready" ? peekResolution.fields : sortedFrame.fields;
   $: peekWritable = peekResolution !== null && peekResolution.kind === "ready" && peekResolution.writable;
@@ -325,10 +351,13 @@
    * adversarial review of step (b), which named the external-source
    * dashboard row.)
    */
-  $: if ($recordPeek !== null && peekResolution?.kind === "absent") {
+  $: if ($recordPeek !== null && peekResolution?.kind === "absent" && !waitingForRename) {
     const unresolved = $recordPeek;
     closePeek();
-    void openRecord({ id: unresolved.id }, "same", { app: get(obsidianApp) });
+    const app = get(obsidianApp);
+    if (app.vault.getAbstractFileByPath(unresolved.id) instanceof TFile) {
+      void openRecord({ id: unresolved.id }, "same", { app });
+    }
   }
 </script>
 

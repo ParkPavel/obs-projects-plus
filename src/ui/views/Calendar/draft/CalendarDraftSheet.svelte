@@ -23,8 +23,6 @@
   import ComboField from "src/ui/components/fields/ComboField.svelte";
   import type { ComboOption } from "src/ui/components/fields/comboOptions";
   import ColorPicker from "src/ui/components/ColorPicker/ColorPicker.svelte";
-  import FloatingPopup from "src/ui/components/FloatingPopup/FloatingPopup.svelte";
-  import { isMobile } from "src/lib/stores/ui";
   import DateField from "src/ui/components/fields/DateField.svelte";
   import { isImeKey, recordImeCompositionEnd } from "src/ui/components/fields/draftController";
   import { eventStart, reminderLeadTimes, validReminderMinutes } from "src/lib/reminders/eventTime";
@@ -63,7 +61,6 @@
   let typedIcon = "";
   let typedStatus = "";
   let colorOpen = false;
-  let colorTrigger: HTMLButtonElement;
   let sheetSize: number | null = null;
   let resizePointer: { id: number; startY: number; startSize: number; parentHeight: number } | null = null;
   let seeded = -1;
@@ -331,6 +328,11 @@
         </div>
       {/if}
 
+      <label class="ppp-draft-sheet__field ppp-draft-sheet__field--wide ppp-draft-sheet__check">
+        <input type="checkbox" checked={!draft.hasTime} disabled={state.saving || readonlyTime}
+          on:change={(event) => controller.setAllDay(event.currentTarget.checked)} />
+        <span>{$i18n.t("views.calendar.all-day")}</span>
+      </label>
       <div class="ppp-draft-sheet__field">
         <span class="ppp-draft-sheet__caption">{$i18n.t("views.calendar.draft.start")}</span>
         <DateField
@@ -357,7 +359,7 @@
         />
       </div>
 
-      {#if canChooseReminder || validReminderMinutes(reminderLeadMinutes)}
+      {#if canChooseReminder}
         <label class="ppp-draft-sheet__field ppp-draft-sheet__field--wide">
           <span class="ppp-draft-sheet__caption">{$i18n.t("reminders.calendar-default")}</span>
           <select value={String(draft.reminder)} disabled={state.saving} on:change={(event) => {
@@ -384,6 +386,10 @@
         </label>
       {/if}
 
+    </div>
+    <details class="ppp-draft-sheet__details">
+      <summary>{$i18n.t("views.calendar.draft.event-options")}</summary>
+      <div class="ppp-draft-sheet__fields">
       {#if writable(draft.mapping.status)}
         <div class="ppp-draft-sheet__field ppp-draft-sheet__field--clearable">
           <label class="ppp-draft-sheet__caption" for="{uid}-status">{$i18n.t("views.calendar.draft.status")}</label>
@@ -443,7 +449,6 @@
           <span class="ppp-draft-sheet__caption">{$i18n.t("views.calendar.draft.color")}</span>
           <span class="ppp-draft-sheet__color">
             <button type="button" class="ppp-draft-sheet__button ppp-draft-sheet__color-button"
-              bind:this={colorTrigger}
               aria-label={$i18n.t("views.calendar.draft.color")}
               aria-expanded={colorOpen}
               disabled={state.saving}
@@ -464,15 +469,10 @@
               </button>
           </span>
         </div>
-        {#if colorOpen && !state.saving && $isMobile}
+        {#if colorOpen && !state.saving}
           <div class="ppp-draft-sheet__palette">
             <ColorPicker scrollable={false} value={draft.color || "#808080"} on:change={(e) => controller.edit({ color: e.detail })} />
           </div>
-        {/if}
-        {#if colorOpen && !state.saving && !$isMobile}
-          <FloatingPopup open triggerEl={colorTrigger} ariaLabel={$i18n.t("views.calendar.draft.color")} width="24em" on:close={() => (colorOpen = false)}>
-            <ColorPicker scrollable={false} value={draft.color || "#808080"} on:change={(e) => controller.edit({ color: e.detail })} />
-          </FloatingPopup>
         {/if}
       {/if}
     </div>
@@ -481,6 +481,7 @@
     {#if host}
       <CalendarDraftProperties bind:this={customFields} {host} {controller} {fields} {dateFormat} />
     {/if}
+    </details>
     {#if draft.templatePath}
       <p class="ppp-draft-sheet__hint">{$i18n.t("views.calendar.draft.template-hint")}</p>
     {/if}
@@ -598,6 +599,11 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr));
     gap: 0.5em 0.75em;
+  }
+  .ppp-draft-sheet__details > summary {
+    cursor: pointer;
+    padding-block: 0.5em;
+    color: var(--text-normal);
   }
   .ppp-draft-sheet__field {
     display: flex;

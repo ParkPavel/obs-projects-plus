@@ -17,7 +17,7 @@ export async function createNamedRecord(name: string, project: ProjectDefinition
 
 /** Capture the writer, destination and defaults, rather than reading a later source. */
 export function bindTableCreation(project: ProjectDefinition | undefined, fields: DataField[], api: ViewApi, conditions: FilterCondition[]) {
-  const values = suggestNoteProperties(conditions, fields);
+  const values = suggestNoteProperties(conditions, fields, project);
   const schema = JSON.parse(JSON.stringify(fields)) as DataField[];
   const destination = project ? { ...project, dataSource: JSON.parse(JSON.stringify(project.dataSource)) as ProjectDefinition["dataSource"] } : undefined;
   return async (name: string, approved: SuggestedNoteProperties = values): Promise<void> => {

@@ -442,7 +442,7 @@
   // board does, instead of a fixed «no sort, no filter» and an identity sort.
   $: viewFrame = tabScope.frame;
   $: creationConditions = [...prefillConditions(subFilter), ...tabScope.filterConditions];
-  $: firstRecordSuggestions = suggestNoteProperties(creationConditions, fields);
+  $: firstRecordSuggestions = suggestNoteProperties(creationConditions, fields, project);
   $: getRecord = (id: string) => viewFrame.records.find((r) => r.id === id);
   $: tabSort = resolvedTab?.sort;
   $: sortRecords = (records: ReadonlyArray<DataRecord>): DataRecord[] => sortTabRecords(records, tabSort);

@@ -219,8 +219,15 @@ export function getFilterValuesFromConditions(
 
 export type SuggestedNoteProperties = Record<string, string | number | boolean>;
 
-export function suggestNoteProperties(conditions: FilterCondition[], fields: readonly DataField[]): SuggestedNoteProperties {
-  return writableNoteSuggestions(getFilterValuesFromConditions(conditions), fields);
+export function suggestNoteProperties(
+  conditions: FilterCondition[], fields: readonly DataField[], project?: ProjectDefinition, excludeField?: string,
+): SuggestedNoteProperties {
+  const source = project?.dataSource;
+  const sourceFilter = source?.kind === "native-query" ? source.config.where :
+    source?.kind === "dataview" ? source.config.filter : undefined;
+  return writableNoteSuggestions(
+    getFilterValuesFromConditions([...prefillConditions(sourceFilter), ...conditions], excludeField), fields,
+  );
 }
 
 export function writableNoteSuggestions(

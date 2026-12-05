@@ -134,14 +134,13 @@ describe("CalendarDraftSheet — there at once, and not in the way", () => {
     m.unmount(); isMobile.set(false);
   });
 
-  it("desktop opens its palette in a floating dialog outside the draft's scroller", async () => {
+  it("desktop keeps the palette inside the draft's scroller", async () => {
     isMobile.set(false);
     const m=mount();begin(m.ctl);await tick();
     expect(m.container.querySelector(".color-picker")).toBeNull();
     await fireEvent.click(m.container.querySelector<HTMLButtonElement>(".ppp-draft-sheet__color > button")!);await tick();await tick();
-    const popup=document.querySelector('.ppp-popup--floating[role="dialog"]');
-    expect(popup?.querySelector('.color-picker')).not.toBeNull();
-    expect(m.container.contains(popup)).toBe(false);
+    expect(m.container.querySelector(".ppp-draft-sheet__body .color-picker")).not.toBeNull();
+    expect(document.querySelector('.ppp-popup--floating[role="dialog"]')).toBeNull();
   });
 
   it("a new draft starts from its own name, not from text left in the last one", async () => {
@@ -250,7 +249,7 @@ describe("CalendarDraftSheet — writing", () => {
     const m = mount();
     begin(m.ctl, { templatePath: "Template.md" });
     await tick();
-    expect(m.container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.indeterminate).toBe(true);
+    expect(m.container.querySelector<HTMLInputElement>('input[aria-checked="mixed"]')?.indeterminate).toBe(true);
     await fireEvent.click(m.confirmButton());
     expect(m.onConfirm).toHaveBeenCalledTimes(1);
     expect(m.ctl.getState().draft?.edited).toEqual([]);

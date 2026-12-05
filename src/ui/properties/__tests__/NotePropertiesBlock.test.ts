@@ -82,7 +82,7 @@ it("renames the file through Obsidian from the shared properties block", async (
   const title = get(i18n).t("note-rename.title");
   mockMenus[0]!.find(item => item.title === title)!.onClick!();
   await flush();
-  const field = mounted.getByLabelText(title) as HTMLInputElement;
+  const field = mounted.getByRole("textbox", { name: title }) as HTMLInputElement;
   type(field, "../blocked");
   key(field, "Enter");
   expect(renameFile).not.toHaveBeenCalled();

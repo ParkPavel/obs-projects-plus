@@ -1,4 +1,4 @@
-import { getFrontMatterInfo, Notice, parseYaml, Platform, Setting, TFile, type App, type Plugin } from "obsidian";
+import { getFrontMatterInfo, Notice, parseYaml, Platform, Setting, TextComponent, TFile, type App, type Plugin } from "obsidian";
 import { get } from "svelte/store";
 import { v4 as uuid } from "uuid";
 import { loadAppLocal, saveAppLocal } from "src/lib/appStorage";
@@ -14,6 +14,7 @@ import { i18n } from "src/lib/stores/i18n";
 import DateField from "src/ui/components/fields/DateField.svelte";
 import { createTransferLayout, ProjectTransferModal } from "src/ui/projectFiles/transferModal";
 import { settings } from "src/lib/stores/settings";
+import type { LatestProjectsPluginSettings } from "src/settings/settings";
 import { collectCalendarReminders } from "src/ui/views/Calendar/calendarReminderRules";
 import { CalendarDeliveries } from "src/lib/reminders/calendarDelivery";
 
@@ -36,7 +37,7 @@ export function installReminders(plugin: Plugin): void {
   const view = app.workspace.containerEl.ownerDocument.defaultView;
   if (view) {
     plugin.registerInterval(view.setInterval(() => reminders.tick(true), 5000));
-    plugin.registerDomEvent(view, "focus", () => { reminders.invalidateCalendar(); reminders.tick(true); });
+    plugin.registerDomEvent(view, "focus", () => reminders.tick(true));
     plugin.registerDomEvent(view.document, "visibilitychange", () => {
       if (!view.document.hidden) reminders.tick(true);
     });
@@ -47,9 +48,15 @@ export function installReminders(plugin: Plugin): void {
     reminders.eventChanged(file, data);
     reminders.invalidateCalendar();
   }));
-  plugin.register(settings.subscribe(({ projects }) => reminders.setCalendarEnabled(
-    projects.some(project => project.views.some(view => view.type === "calendar" && validReminderMinutes(view.config?.["reminderLeadMinutes"]))),
-  )));
+  let previous: LatestProjectsPluginSettings | undefined;
+  plugin.register(settings.subscribe(current => {
+    const { projects, preferences } = current;
+    if (projects === previous?.projects && preferences === previous?.preferences) return;
+    previous = current;
+    reminders.setCalendarEnabled(projects.some(project =>
+      project.views.some(view => view.type === "calendar" && validReminderMinutes(view.config?.["reminderLeadMinutes"])),
+    ));
+  }));
   app.workspace.onLayoutReady?.(() => { reminders.startCalendar(); void reminders.restoreEventTimes(); });
   plugin.register(() => { reminders.dispose(); services.delete(app); });
   reminders.tick(false);
@@ -467,7 +474,9 @@ class ReminderDialog extends ProjectTransferModal {
   }
 
   onOpen(): void {
-    this.setTitle(t(this.file ? "edit" : "centre"));
+    this.setTitle(this.file
+      ? get(i18n).t("reminders.edit-note", { note: this.file.basename })
+      : t("centre"));
     const { body, actions } = createTransferLayout(this.contentEl);
     new Setting(actions).addButton(button => button.setButtonText(get(i18n).t("common.cancel")).onClick(() => this.close()));
     if (this.file) {
@@ -620,9 +629,7 @@ class ReminderDialog extends ProjectTransferModal {
     const minutesBefore = existing?.event?.beforeMinutes ?? 15;
     const choices = [...new Set([...reminderLeadTimes, minutesBefore])].sort((a, b) => a - b);
     let minutes = minutesBefore;
-    body.createEl("p", { text: file.path });
-    body.createEl("p", { text: t("event-description") });
-    new Setting(body).setName(t("event-source")).setDesc([mapping.dateField, mapping.timeField, mapping.timezone].filter(Boolean).join(" · "));
+    body.createEl("p", { text: t("local-delivery") });
     const properties = this.app.metadataCache.getFileCache(file)?.frontmatter as Record<string, unknown> | undefined;
     const start = properties && eventStart(mapping, properties);
     const preview = body.createEl("p", { attr: { role: "status" } });
@@ -665,25 +672,39 @@ class ReminderDialog extends ProjectTransferModal {
 
   private renderEditor(file: TFile, body: HTMLElement, actions: HTMLElement): void {
     const existing = this.reminders.rows.find(row => row.path === file.path);
-    body.createEl("p", { text: file.path });
     body.createEl("p", { text: t("local-delivery") });
-    let chosen: Date | null = existing ? new Date(existing.at) : null;
-    const row = new Setting(body).setName(t("time"));
+    const initial = existing ? new Date(existing.at) : new Date(Date.now() + 15 * 60_000);
+    let chosen: Date | null = initial;
+    const dateLabel = t("date");
+    const row = new Setting(body).setName(dateLabel);
     this.field = new DateField({ target: row.controlEl, props: {
       value: chosen,
       required: true,
-      withTime: true,
-      ariaLabel: t("time"),
+      ariaLabel: dateLabel,
     } }) as DateField & { commitDraft(): boolean };
     this.field.$on("change", (event: CustomEvent<Date | null>) => { chosen = event.detail; });
+    const hourLabel = t("clock-time");
+    const clock = new TextComponent(new Setting(body).setName(hourLabel).controlEl).inputEl;
+    clock.type = "time";
+    clock.required = true;
+    clock.setAttribute("aria-label", hourLabel);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    clock.value = pad(initial.getHours()) + ":" + pad(initial.getMinutes());
     const status = body.createEl("p", { attr: { role: "status" } });
     const buttons = new Setting(actions).addButton(button => button.setButtonText(t(this.following ? "shared-save" : "save")).setCta().onClick(() => {
-      if (!this.field?.commitDraft() || !chosen) {
+      if (!this.field?.commitDraft() || !chosen || !clock.value || !clock.validity.valid) {
+        status.textContent = t("save-error");
+        return;
+      }
+      const [hours = 0, minutes = 0] = clock.value.split(":").map(Number);
+      const at = new Date(chosen);
+      at.setHours(hours, minutes, 0, 0);
+      if (at.getHours() !== hours || at.getMinutes() !== minutes) {
         status.textContent = t("save-error");
         return;
       }
       button.setDisabled(true);
-      void this.saveReminder(file, { kind: "fixed", at: chosen.getTime() }, () => button.buttonEl.isConnected).then(saved => {
+      void this.saveReminder(file, { kind: "fixed", at: at.getTime() }, () => button.buttonEl.isConnected).then(saved => {
         if (!button.buttonEl.isConnected) return;
         if (saved) this.close();
         else {

@@ -1637,7 +1637,7 @@
       durationMinutes: creationDurationOf(config),
       name: initialNoteName(project, startTime ? { date, time: startTime } : { date }),
       templatePath: project.templates.at(0) ?? "",
-      prefill: suggestNoteProperties(filterConditions, fields),
+      prefill: suggestNoteProperties(filterConditions, fields, project),
       mapping: draftMap,
     });
   }
@@ -1660,7 +1660,7 @@
           ...config, startDateField: draft.mapping.start, startTimeField: draft.mapping.startTime,
         }, fields, format);
         await api.addRecord(record, fields, templatePath, undefined, defaults);
-        if (draft.reminder === "view") return;
+        if (!draft.hasTime || draft.reminder === "view") return;
         const saved = await setDraftReminder(host, record.id, draft.reminder, mapping).catch(() => false);
         if (!saved) {
           const writer = get(i18n);

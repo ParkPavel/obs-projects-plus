@@ -2,7 +2,7 @@ import { get } from "svelte/store";
 import { TFile, type App } from "obsidian";
 import { DataFieldType, type DataField, type DataRecord } from "src/lib/dataframe/dataframe";
 import { getAPI } from "src/lib/datasources/dataview/host";
-import { resolveExternalFrame } from "src/lib/externalFrameResolver";
+import { resolveExternalFrame, type ResolveContext } from "src/lib/externalFrameResolver";
 import { applyFilter } from "src/lib/engine/filterEvaluator";
 import { ObsidianFileSystem } from "src/lib/filesystem/obsidian/filesystem";
 import { eventStart, validReminderMinutes, type EventTimeMapping } from "src/lib/reminders/eventTime";
@@ -15,20 +15,30 @@ import type { CalendarConfig } from "./types";
 export function calendarEventReminderMapping(
   record: DataRecord, config: CalendarConfig | undefined, fields: readonly DataField[], writeFormat?: string,
 ): EventTimeMapping | undefined {
+  return prepareReminderMapping(config, fields, writeFormat)(record);
+}
+
+function prepareReminderMapping(
+  config: CalendarConfig | undefined, fields: readonly DataField[], writeFormat?: string,
+): (record: DataRecord) => EventTimeMapping | undefined {
   const dateFields = fields.filter(f => f.type === DataFieldType.Date && !f.repeated);
   const fallback = ["startDate", "date", "deadline", "dueDate"]
     .find(key => dateFields.some(field => field.name === key)) ?? dateFields[0]?.name;
-  const dates = calendarRecordDates(record, config, writeFormat, fallback);
-  const dateField = dates.startDate ? dates.startField : dates.endField;
-  if (!dateField || dateField === "name" || fields.some(field => field.name === dateField && field.derived)) return;
-  const timeField = (!dates.startDate && config?.endTimeField) || config?.startTimeField || "startTime";
-  if (fields.some(field => field.name === timeField && field.derived)) return;
-  return { dateField, timeField, timezone: config?.timezone ?? "local", ...(writeFormat && { writeFormat }) };
+  const derived = new Set(fields.filter(field => field.derived).map(field => field.name));
+  return record => {
+    const dates = calendarRecordDates(record, config, writeFormat, fallback);
+    const dateField = dates.startDate ? dates.startField : dates.endField;
+    if (!dateField || dateField === "name" || derived.has(dateField)) return;
+    const timeField = (!dates.startDate && config?.endTimeField) || config?.startTimeField || "startTime";
+    if (derived.has(timeField)) return;
+    return { dateField, timeField, timezone: config?.timezone ?? "local", ...(writeFormat && { writeFormat }) };
+  };
 }
 
 export async function collectCalendarReminders(app: App, now: number): Promise<LocalReminder[]> {
   const { projects, preferences } = get(settings);
   const deps = { projects, preferences, fileSystem: new ObsidianFileSystem(app), dataviewApi: getAPI(app), app };
+  const snapshot: ResolveContext = { trail: [], acquired: new Map() };
   const candidates = new Map<string, { start: number; reminder: LocalReminder }>();
   const cachedProperties = new Map<string, Record<string, unknown> | undefined>();
   const owners = projects.map(project => ({
@@ -36,23 +46,25 @@ export async function collectCalendarReminders(app: App, now: number): Promise<L
     views: project.views.filter(view => view.type === "calendar" && validReminderMinutes(view.config?.["reminderLeadMinutes"])),
   })).filter(owner => owner.views.length);
   for (const { project, views } of owners) {
-    const frame = await resolveExternalFrame(project.id, deps);
+    const frame = await resolveExternalFrame(project.id, deps, snapshot);
     if (!frame) continue;
     for (const view of views) {
       const config = view.config as CalendarConfig;
       const beforeMinutes = config.reminderLeadMinutes;
       if (!validReminderMinutes(beforeMinutes)) continue;
+      const mapReminder = prepareReminderMapping(config, frame.fields, project.dateFormat?.writeFormat);
       for (const record of applyFilter(frame, view.filter).records) {
         if (!record.id.toLowerCase().endsWith(".md")) continue;
-        const mapping = calendarEventReminderMapping(record, config, frame.fields, project.dateFormat?.writeFormat);
-        if (!mapping) continue;
         if (!cachedProperties.has(record.id)) {
           const file = app.vault.getAbstractFileByPath(record.id);
           const frontmatter = file instanceof TFile ? app.metadataCache.getFileCache(file)?.frontmatter : undefined;
           cachedProperties.set(record.id, frontmatter);
         }
         const properties = cachedProperties.get(record.id);
-        const start = properties && eventStart(mapping, properties);
+        if (!properties) continue;
+        const mapping = mapReminder(record);
+        if (!mapping) continue;
+        const start = eventStart(mapping, properties);
         if (start === undefined || start < now - calendarHistoryAge) continue;
         const at = start - beforeMinutes * 60_000;
         const previous = candidates.get(record.id);

@@ -39,20 +39,26 @@ it("keeps a calendar alert silent when its rule changes during the final vault r
         filter: { conditions: [] }, colors: { conditions: [] }, sort: { criteria: [] } },
     ] };
     settings.set({ ...previous, projects: [project] });
-    jest.mocked(collectCalendarReminders).mockResolvedValue([row]);
+    jest.mocked(collectCalendarReminders).mockClear().mockResolvedValue([row]);
     jest.mocked(loadAppLocal).mockReturnValue(null);
     let readDone!: (data: string) => void;
+    let focus!: () => void;
     const read = jest.fn(() => new Promise<string>(resolve => { readDone = resolve; }));
     installReminders({
       app: {
         workspace: { containerEl: document.body, onLayoutReady: (run: () => void) => run() },
         vault: { getAbstractFileByPath: () => file, on: jest.fn(), read },
       },
-      registerInterval: jest.fn(), registerDomEvent: jest.fn(), registerEvent: jest.fn(),
+      registerInterval: jest.fn(),
+      registerDomEvent: (_target: unknown, type: string, run: () => void) => { if (type === "focus") focus = run; },
+      registerEvent: jest.fn(),
       register: (cleanup: () => void) => unregister.push(cleanup),
     } as unknown as Plugin);
     await jest.advanceTimersByTimeAsync(5000);
     expect(saveAppLocal).toHaveBeenLastCalledWith("local-reminders.v1", JSON.stringify([row]));
+    focus();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(collectCalendarReminders).toHaveBeenCalledTimes(1);
     await jest.advanceTimersByTimeAsync(5000);
     expect(read).toHaveBeenCalledTimes(1);
     settings.set({ ...previous, projects: [] });

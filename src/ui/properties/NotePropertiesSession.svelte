@@ -905,6 +905,13 @@
         <button
           type="button"
           class="ppp-note-props__icon clickable-icon"
+          aria-label={t("note-rename.title")}
+          title={t("note-rename.title")}
+          on:click={() => void beginNoteRename()}
+        ><Icon name="pencil" size="sm" /></button>
+        <button
+          type="button"
+          class="ppp-note-props__icon clickable-icon"
           aria-label={t("note-scanner.title")}
           title={t("note-scanner.title")}
           on:click={(event) => scanNote(event.currentTarget)}

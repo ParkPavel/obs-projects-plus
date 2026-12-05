@@ -78,8 +78,7 @@
 </script>
 
 {#if choices.length || canAttach}
-  <details>
-    <summary>{$i18n.t("views.calendar.draft.extra-properties")}</summary>
+  <div class="draft-properties">
     {#if choices.some(field => !editing.includes(field.name))}
       <label>
         <span>{$i18n.t("views.calendar.draft.add-property")}</span>
@@ -91,7 +90,7 @@
           }
           event.currentTarget.value = "";
         }}>
-          <option value=""></option>
+          <option value="" disabled>{$i18n.t("views.calendar.draft.choose-property")}</option>
           {#each choices.filter(field => !editing.includes(field.name)) as field (field.name)}
             <option value={field.name}>{field === address ? $i18n.t("views.calendar.draft.address") : field.name}</option>
           {/each}
@@ -134,15 +133,14 @@
     {#if invalid.length}
       <p role="alert">{$i18n.t("views.calendar.draft.invalid-property")}</p>
     {/if}
-  </details>
+  </div>
 {/if}
 
 <style>
-  details { margin-block: 0.75em; overflow-wrap: anywhere; }
-  summary { cursor: pointer; }
+  .draft-properties { display: grid; gap: 0.5em; margin-block: 0.75em; overflow-wrap: anywhere; }
+  .draft-properties > button { justify-self: start; max-inline-size: 100%; }
   label { display: grid; min-inline-size: 0; flex: 1; }
   input:not([type="checkbox"]), select { max-inline-size: 100%; min-inline-size: 0; }
   .extra-row { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5em; margin-block: 0.5em; }
-  details > button { margin-block-start: 0.75em; }
   [aria-invalid="true"], [role="alert"] { color: var(--text-error); }
 </style>

@@ -149,7 +149,7 @@
     addingRecord = false;
   }
 
-  $: suggestions = suggestNoteProperties(filterConditions, fields);
+  $: suggestions = suggestNoteProperties(filterConditions, fields, project);
 
   async function saveNewRecord(name: string, templatePath: string, noteProject: ProjectDefinition, filterValues: SuggestedNoteProperties = suggestions) {
     await api.addRecord(
