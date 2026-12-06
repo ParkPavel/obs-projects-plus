@@ -5,6 +5,7 @@ import { DataFieldType } from "src/lib/dataframe/dataframe";
 import { settings } from "src/lib/stores/settings";
 import { DEFAULT_PROJECT, DEFAULT_SETTINGS } from "src/settings/settings";
 import { collectCalendarReminders } from "../calendarReminderRules";
+import { calendarReminderScope } from "../calendarReminderScope";
 type App = import("obsidian").App;
 type ProjectDefinition = import("src/settings/settings").ProjectDefinition;
 
@@ -44,4 +45,42 @@ it("filters the saved calendar and uses the earliest eligible rule for a note in
   ];
   expect(await collectCalendarReminders(app, Date.parse("2026-12-05T11:00:00Z"))).toEqual(expected);
   expect(await collectCalendarReminders(app, Date.parse("2026-12-05T11:50:00Z"))).toEqual(expected);
+});
+
+it("stops a superseded calendar scan after yielding without publishing partial results", async () => {
+  const project: ProjectDefinition = {
+    ...DEFAULT_PROJECT, id: "events", name: "Events",
+    views: [{ id: "day", name: "Day", type: "calendar", config: { reminderLeadMinutes: 15, timezone: "UTC" },
+      colors: { conditions: [] }, sort: { criteria: [] }, filter: { conditions: [] } }],
+  };
+  settings.set({ ...DEFAULT_SETTINGS, projects: [project] });
+  const values = { date: "2026-12-05", startTime: "12:00" };
+  jest.mocked(resolveExternalFrame).mockResolvedValue({
+    fields: [], records: Array.from({ length: 1_000 }, (_, i) => ({ id: `Event-${i}.md`, values })),
+  });
+  const read = jest.fn(() => ({ frontmatter: values }));
+  const app = {
+    vault: { getAbstractFileByPath: (path: string) => Object.assign(Object.create(TFile.prototype), { path }) },
+    metadataCache: { getFileCache: read },
+  } as unknown as App;
+  let elapsed = 0;
+  const clock = jest.spyOn(performance, "now").mockImplementation(() => elapsed += 7);
+  let current = true;
+  const retire = setTimeout(() => { current = false; }, 0);
+  try {
+    expect(await collectCalendarReminders(app, Date.parse("2026-12-05T11:00:00Z"), () => current)).toEqual([]);
+    expect(read).toHaveBeenCalledTimes(1);
+  } finally {
+    clearTimeout(retire);
+    clock.mockRestore();
+  }
+
+  const folderProject: ProjectDefinition = {
+    ...project, dataSource: { kind: "folder", config: { path: "Events", recursive: true } },
+  };
+  expect(calendarReminderScope(app, { ...DEFAULT_SETTINGS, projects: [folderProject] }).includes("Archive/Note.md")).toBe(false);
+  const tagged: ProjectDefinition = {
+    ...folderProject, additionalSources: [{ kind: "tag", config: { tag: "#visit", hierarchy: false } }],
+  };
+  expect(calendarReminderScope(app, { ...DEFAULT_SETTINGS, projects: [tagged] }).includes("Archive/Note.md")).toBe(true);
 });

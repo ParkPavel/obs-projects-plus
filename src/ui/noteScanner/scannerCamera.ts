@@ -35,6 +35,28 @@ export class ScannerCamera {
 
   get active(): boolean { return this.pending || Boolean(this.stream); }
 
+  get canRefocus(): boolean { return this.refocusTrack() !== undefined; }
+
+  async refocus(): Promise<boolean | undefined> {
+    const track = this.refocusTrack();
+    if (!track) return;
+    const focus = { focusMode: { exact: "single-shot" } } as MediaTrackConstraints;
+    let applied = true;
+    try {
+      await track.applyConstraints({ ...track.getConstraints?.(), ...focus });
+    } catch { applied = false; }
+    return this.refocusTrack() === track ? applied : undefined;
+  }
+
+  private refocusTrack(): MediaStreamTrack | undefined {
+    if (this.pending) return;
+    const track = this.stream?.getVideoTracks?.()[0];
+    try {
+      const capabilities = track?.getCapabilities?.() as (MediaTrackCapabilities & { focusMode?: string[] }) | undefined;
+      return capabilities?.focusMode?.includes("single-shot") ? track : undefined;
+    } catch { return undefined; }
+  }
+
   async devices(): Promise<MediaDeviceInfo[]> {
     try {
       const devices = await this.view?.navigator.mediaDevices?.enumerateDevices?.();

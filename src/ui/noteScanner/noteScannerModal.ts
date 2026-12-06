@@ -116,11 +116,24 @@ class NoteScannerModal extends ProjectTransferModal {
         });
     });
     let cameraButton: import("obsidian").ButtonComponent | undefined;
+    let focusButton: import("obsidian").ButtonComponent | undefined;
     new Setting(body).setName(t("camera")).setDesc(t("camera-description")).addButton(button => {
       cameraButton = button.setButtonText(t("start-camera")).onClick(() => {
         if (this.camera?.active) this.camera.stop();
         else void this.startCamera();
       });
+    }).addButton(button => {
+      focusButton = button.setButtonText(t("camera-refocus")).onClick(() => {
+        const camera = this.camera;
+        if (!camera?.canRefocus) return;
+        button.setDisabled(true);
+        void camera.refocus().then(focused => {
+          if (!this.alive || focused === undefined) return;
+          button.setDisabled(false);
+          if (!focused) this.report("camera-refocus-failed");
+        });
+      });
+      button.buttonEl.hidden = true;
     });
     this.cameraSetting = new Setting(body).setName(t("camera-device")).addDropdown(dropdown => {
       this.cameraChoice = dropdown;
@@ -142,6 +155,10 @@ class NoteScannerModal extends ProjectTransferModal {
     this.video.hidden = true;
     this.camera = new ScannerCamera(this.video, () => this.report("camera-unavailable"), enabled => {
       cameraButton?.setButtonText(t(enabled ? "stop-camera" : "start-camera"));
+      if (focusButton) {
+        focusButton.setDisabled(false);
+        focusButton.buttonEl.hidden = !this.camera?.canRefocus;
+      }
     });
     this.photoButton = new ScanFileButton({
       target: new Setting(body).setName(t("photo")).controlEl,

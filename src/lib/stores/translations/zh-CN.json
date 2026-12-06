@@ -127,6 +127,8 @@
             "camera-description": "画面仅保留在本机。",
             "start-camera": "启动摄像头",
             "stop-camera": "关闭摄像头",
+            "camera-refocus": "重新对焦",
+            "camera-refocus-failed": "摄像头无法重新对焦。请尝试将条码移远一些。",
             "photo": "照片",
             "select-photo": "选择照片",
             "manual": "输入或粘贴代码",

@@ -37,17 +37,19 @@ it("keeps a calendar alert silent when its rule changes during the final vault r
     const project = { ...DEFAULT_PROJECT, id: "p", name: "Visits", views: [
       { id: "calendar", name: "Day", type: "calendar", config: { reminderLeadMinutes: 0 },
         filter: { conditions: [] }, colors: { conditions: [] }, sort: { criteria: [] } },
-    ] };
+    ], dataSource: { kind: "folder" as const, config: { path: "", recursive: false } } };
     settings.set({ ...previous, projects: [project] });
     jest.mocked(collectCalendarReminders).mockClear().mockResolvedValue([row]);
     jest.mocked(loadAppLocal).mockReturnValue(null);
     let readDone!: (data: string) => void;
     let focus!: () => void;
+    let metadataChanged!: (file: { path: string }, data: string) => void;
     const read = jest.fn(() => new Promise<string>(resolve => { readDone = resolve; }));
     installReminders({
       app: {
         workspace: { containerEl: document.body, onLayoutReady: (run: () => void) => run() },
         vault: { getAbstractFileByPath: () => file, on: jest.fn(), read },
+        metadataCache: { on: (_type: string, run: typeof metadataChanged) => { metadataChanged = run; } },
       },
       registerInterval: jest.fn(),
       registerDomEvent: (_target: unknown, type: string, run: () => void) => { if (type === "focus") focus = run; },
@@ -59,7 +61,10 @@ it("keeps a calendar alert silent when its rule changes during the final vault r
     focus();
     await jest.advanceTimersByTimeAsync(0);
     expect(collectCalendarReminders).toHaveBeenCalledTimes(1);
-    await jest.advanceTimersByTimeAsync(5000);
+    const unrelated = { path: "Archive/Old.md" };
+    for (let edit = 0; edit < 200; edit++) metadataChanged(unrelated, "");
+    await jest.advanceTimersByTimeAsync(5_000);
+    expect(collectCalendarReminders).toHaveBeenCalledTimes(1);
     expect(read).toHaveBeenCalledTimes(1);
     settings.set({ ...previous, projects: [] });
     readDone(JSON.stringify({ date: new Date(row.at).toISOString() }));

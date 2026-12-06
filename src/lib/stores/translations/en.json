@@ -127,6 +127,8 @@
             "camera-description": "Camera frames stay on this device.",
             "start-camera": "Start camera",
             "stop-camera": "Stop camera",
+            "camera-refocus": "Refocus",
+            "camera-refocus-failed": "The camera could not refocus. Try moving the code farther away.",
             "photo": "Photo",
             "select-photo": "Choose image",
             "manual": "Enter or paste code",

@@ -57,6 +57,30 @@ it("switches to the selected camera, stops the previous track and tolerates a re
   expect(unavailable).not.toHaveBeenCalled();
 });
 
+it("refocuses a supported camera without restarting it and ignores a retired focus request", async () => {
+  const { track, stream } = mediaStream();
+  let finish!: () => void;
+  const applyConstraints = jest.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+  Object.assign(track, {
+    getCapabilities: () => ({ focusMode: ["single-shot"] }),
+    getConstraints: () => ({ facingMode: "environment" }),
+    applyConstraints,
+  });
+  Object.assign(stream, { getVideoTracks: () => [track] });
+  getUserMedia.mockResolvedValueOnce(stream);
+  await camera.start(() => false);
+  expect(camera.canRefocus).toBe(true);
+  const result = camera.refocus();
+  expect(applyConstraints).toHaveBeenCalledWith({ facingMode: "environment", focusMode: { exact: "single-shot" } });
+  finish();
+  await expect(result).resolves.toBe(true);
+  expect(track.stop).not.toHaveBeenCalled();
+  const retired = camera.refocus();
+  camera.stop();
+  finish();
+  await expect(retired).resolves.toBeUndefined();
+});
+
 it("ignores duplicate starts during permission and continues after the permission prompt returns focus", async () => {
   const allow = waitForPermission();
   const { track, stream } = mediaStream();

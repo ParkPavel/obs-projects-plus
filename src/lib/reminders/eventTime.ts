@@ -62,7 +62,9 @@ function parseWallDate(day: string, time: string, zone: string): number | undefi
   return candidates.length === 1 ? candidates[0] : undefined;
 }
 
-export function eventStart(mapping: EventTimeMapping, data: Readonly<Record<string, unknown>>): number | undefined {
+export function eventStart(
+  mapping: EventTimeMapping, data: Readonly<Record<string, unknown>>, localTimeZone?: string,
+): number | undefined {
   const value = data[mapping.dateField];
   if (typeof value !== "string" && !(value instanceof Date)) return;
   const separate = mapping.timeField ? data[mapping.timeField] : undefined;
@@ -77,7 +79,8 @@ export function eventStart(mapping: EventTimeMapping, data: Readonly<Record<stri
   const time = typeof separate === "string" && separate.trim() ? separate.trim() : embedded;
   if (!time || !day) return;
   try {
-    const zone = mapping.timezone === "local" ? Intl.DateTimeFormat().resolvedOptions().timeZone : mapping.timezone;
+    const zone = mapping.timezone === "local"
+      ? localTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone : mapping.timezone;
     return parseWallDate(day, time, zone);
   } catch {
     return undefined;

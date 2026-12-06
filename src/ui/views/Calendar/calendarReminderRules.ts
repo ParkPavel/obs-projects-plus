@@ -11,6 +11,7 @@ import { calendarHistoryAge } from "src/lib/reminders/calendarDelivery";
 import { settings } from "src/lib/stores/settings";
 import { calendarRecordDates } from "./calendarRecordDates";
 import type { CalendarConfig } from "./types";
+import { calendarReminderViews } from "./calendarReminderScope";
 
 export function calendarEventReminderMapping(
   record: DataRecord, config: CalendarConfig | undefined, fields: readonly DataField[], writeFormat?: string,
@@ -35,25 +36,36 @@ function prepareReminderMapping(
   };
 }
 
-export async function collectCalendarReminders(app: App, now: number): Promise<LocalReminder[]> {
+export async function collectCalendarReminders(
+  app: App, now: number, isCurrent: () => boolean = () => true,
+): Promise<LocalReminder[]> {
   const { projects, preferences } = get(settings);
   const deps = { projects, preferences, fileSystem: new ObsidianFileSystem(app), dataviewApi: getAPI(app), app };
   const snapshot: ResolveContext = { trail: [], acquired: new Map() };
+  const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const candidates = new Map<string, { start: number; reminder: LocalReminder }>();
   const cachedProperties = new Map<string, Record<string, unknown> | undefined>();
   const owners = projects.map(project => ({
     project,
-    views: project.views.filter(view => view.type === "calendar" && validReminderMinutes(view.config?.["reminderLeadMinutes"])),
+    views: calendarReminderViews(project),
   })).filter(owner => owner.views.length);
   for (const { project, views } of owners) {
+    if (!isCurrent()) return [];
     const frame = await resolveExternalFrame(project.id, deps, snapshot);
+    if (!isCurrent()) return [];
     if (!frame) continue;
     for (const view of views) {
       const config = view.config as CalendarConfig;
       const beforeMinutes = config.reminderLeadMinutes;
       if (!validReminderMinutes(beforeMinutes)) continue;
       const mapReminder = prepareReminderMapping(config, frame.fields, project.dateFormat?.writeFormat);
+      let sliceStarted = performance.now();
       for (const record of applyFilter(frame, view.filter).records) {
+        if (performance.now() - sliceStarted >= 12) {
+          await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+          if (!isCurrent()) return [];
+          sliceStarted = performance.now();
+        }
         if (!record.id.toLowerCase().endsWith(".md")) continue;
         if (!cachedProperties.has(record.id)) {
           const file = app.vault.getAbstractFileByPath(record.id);
@@ -64,7 +76,7 @@ export async function collectCalendarReminders(app: App, now: number): Promise<L
         if (!properties) continue;
         const mapping = mapReminder(record);
         if (!mapping) continue;
-        const start = eventStart(mapping, properties);
+        const start = eventStart(mapping, properties, localTimeZone);
         if (start === undefined || start < now - calendarHistoryAge) continue;
         const at = start - beforeMinutes * 60_000;
         const previous = candidates.get(record.id);

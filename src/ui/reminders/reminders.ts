@@ -3,7 +3,7 @@ import { get } from "svelte/store";
 import { v4 as uuid } from "uuid";
 import { loadAppLocal, saveAppLocal } from "src/lib/appStorage";
 import { readReminders, reconcileEventReminder, transitionReminders, type LocalReminder } from "src/lib/reminders/localReminders";
-import { eventStart, reminderLeadTimes, validEventBinding, validReminderMinutes, type EventTimeMapping, type EventReminderBinding } from "src/lib/reminders/eventTime";
+import { eventStart, reminderLeadTimes, validEventBinding, type EventTimeMapping, type EventReminderBinding } from "src/lib/reminders/eventTime";
 import { toNumber } from "src/lib/engine/numeric";
 import { createFrontmatterWriter } from "src/lib/frontmatter/writer";
 import {
@@ -16,6 +16,7 @@ import { createTransferLayout, ProjectTransferModal } from "src/ui/projectFiles/
 import { settings } from "src/lib/stores/settings";
 import type { LatestProjectsPluginSettings } from "src/settings/settings";
 import { collectCalendarReminders } from "src/ui/views/Calendar/calendarReminderRules";
+import { calendarReminderScope } from "src/ui/views/Calendar/calendarReminderScope";
 import { CalendarDeliveries } from "src/lib/reminders/calendarDelivery";
 
 const storageKey = "local-reminders.v1";
@@ -44,18 +45,18 @@ export function installReminders(plugin: Plugin): void {
   }
   plugin.registerEvent(app.vault.on("rename", (file, oldPath) => { reminders.rename(oldPath, file.path); reminders.invalidateCalendar(); }));
   plugin.registerEvent(app.vault.on("delete", file => { reminders.removeTree(file.path); reminders.invalidateCalendar(); }));
+  let scope: ReturnType<typeof calendarReminderScope> | undefined;
   if (app.metadataCache) plugin.registerEvent(app.metadataCache.on("changed", (file, data) => {
     reminders.eventChanged(file, data);
-    reminders.invalidateCalendar();
+    if (scope?.includes(file.path)) reminders.invalidateCalendar();
   }));
   let previous: LatestProjectsPluginSettings | undefined;
   plugin.register(settings.subscribe(current => {
     const { projects, preferences } = current;
     if (projects === previous?.projects && preferences === previous?.preferences) return;
     previous = current;
-    reminders.setCalendarEnabled(projects.some(project =>
-      project.views.some(view => view.type === "calendar" && validReminderMinutes(view.config?.["reminderLeadMinutes"])),
-    ));
+    scope = calendarReminderScope(app, current);
+    reminders.setCalendarEnabled(scope.enabled);
   }));
   app.workspace.onLayoutReady?.(() => reminders.startCalendar());
   plugin.register(() => { reminders.dispose(); services.delete(app); });
@@ -148,10 +149,11 @@ class Reminders {
   private async refreshCalendar(now: number): Promise<void> {
     if (!this.calendarReady || this.readingCalendar || this.appliedCalendarRevision === this.calendarRevision) return;
     const revision = this.calendarRevision;
+    const isCurrent = () => this.alive && revision === this.calendarRevision;
     this.readingCalendar = true;
     try {
-      const incoming = this.calendarEnabled ? await collectCalendarReminders(this.app, now) : [];
-      if (!this.alive || revision !== this.calendarRevision) return;
+      const incoming = this.calendarEnabled ? await collectCalendarReminders(this.app, now, isCurrent) : [];
+      if (!isCurrent()) return;
       this.calendarPaths = new Set(incoming.map(row => row.path));
       const manual = this.records.filter(row => row.calendar === undefined);
       const past = new Map(this.records.filter(row => row.calendar !== undefined).map(row => [row.path, row]));
