@@ -8,6 +8,7 @@ interface ReceiptItem {
 }
 
 export interface ElectronicReceipt {
+  readonly origin?: "recognized-text";
   fields: ScanFields;
   items: ReceiptItem[];
   total: number;

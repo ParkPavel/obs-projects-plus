@@ -9,6 +9,7 @@ import { toNumber } from "src/lib/engine/numeric";
 import { productCatalogueAllowed } from "src/lib/noteScanner/cataloguePreference";
 import { decodeProductCatalogue, localProductFields, portionNutrition, productRequestUrl } from "src/lib/noteScanner/productCatalogue";
 import { MAX_RECEIPT_JSON_BYTES, parseElectronicReceiptJson, receiptIdentityConflicts, receiptTable, sameFiscalReceipt, updateScannedDraft, type ElectronicReceipt } from "src/lib/noteScanner/electronicReceipt";
+import { maxReceiptTextLength, receiptFromText } from "src/lib/noteScanner/receiptText";
 import { createTransferLayout, ProjectTransferModal } from "src/ui/projectFiles/transferModal";
 import TextField from "src/ui/components/fields/TextField.svelte";
 import ComboField from "src/ui/components/fields/ComboField.svelte";
@@ -414,6 +415,7 @@ class NoteScannerModal extends ProjectTransferModal {
 
   private addReceiptTools(receipt: ElectronicReceipt, current: Record<string, unknown>, session: number) {
     const details = this.preview.createEl("details");
+    details.open = receipt.origin === "recognized-text";
     details.createEl("summary", { text: t("receipt-items", { count: String(receipt.items.length) }) });
     const list = details.createEl("ul");
     for (const item of receipt.items) {
@@ -458,6 +460,26 @@ class NoteScannerModal extends ProjectTransferModal {
         void append();
       }));
     return undefined;
+  }
+
+  private addReceiptText(reference: ScanFields, session: number): void {
+    const details = this.preview.createEl("details");
+    details.createEl("summary", { text: t("receipt-text") });
+    let source: import("obsidian").TextAreaComponent;
+    new Setting(details).setName(t("receipt-text")).setDesc(t("receipt-text-hint")).addTextArea(input => {
+      source = input;
+      input.inputEl.setAttribute("aria-label", t("receipt-text"));
+      input.inputEl.maxLength = maxReceiptTextLength;
+      input.inputEl.spellcheck = false;
+    }).addButton(button => button.setButtonText(t("inspect")).onClick(() => {
+      if (!this.alive || this.previewSession !== session) return;
+      const receipt = receiptFromText(source.getValue(), reference);
+      if (!receipt) {
+        this.report("receipt-text-invalid");
+        return;
+      }
+      void this.showPreview({ kind: "receipt", fields: reference }, undefined, receipt, true);
+    }));
   }
 
   private findLocalProduct(code: ProductCode, current: Record<string, unknown>): ScanFields | undefined {
@@ -570,6 +592,7 @@ class NoteScannerModal extends ProjectTransferModal {
       const product = code.kind === "product" ? remote ?? this.findLocalProduct(code, current) : undefined;
       const heading = this.preview.createEl("h3", { text: t("preview"), attr: { tabindex: "-1" } });
       if (!product && !receipt) this.preview.createEl("p", { text: t(code.kind === "receipt" ? "receipt-missing" : "product-missing") });
+      if (code.kind === "receipt" && !receipt) this.addReceiptText(code.fields, session);
       if (code.kind === "product") this.addProductTools(code, product, session);
       const mapped = code.kind === "receipt" ? mapReceiptFields(code.fields, receipt, this.receiptMappings) : undefined;
       const sources = code.kind === "receipt" ? this.renderReceiptMappings(code, receipt, current, session) : undefined;
