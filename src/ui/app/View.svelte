@@ -264,7 +264,7 @@
   let renamedPeek: { file: TFile; path: string } | undefined;
 
   onMount(() => {
-    const vault = get(obsidianApp).vault;
+    const vault = get(obsidianApp)?.vault;
     const renameRef = vault?.on?.("rename", (file, oldPath) => {
       const target = get(recordPeek);
       if (!(file instanceof TFile) || target?.id !== oldPath || !peekWritable) return;
@@ -319,7 +319,7 @@
     renamedPeek = undefined;
   }
   $: waitingForRename = renamedPeek !== undefined &&
-    get(obsidianApp).vault.getAbstractFileByPath(renamedPeek.path) === renamedPeek.file;
+    get(obsidianApp)?.vault.getAbstractFileByPath(renamedPeek.path) === renamedPeek.file;
   $: peeked = peekResolution?.kind === "ready" ? peekResolution.record :
     waitingForRename && renamedPeek ? { id: renamedPeek.path, values: {} } : null;
   /** The fields that describe `peeked` — the owning frame's, own or external. */
@@ -355,7 +355,7 @@
     const unresolved = $recordPeek;
     closePeek();
     const app = get(obsidianApp);
-    if (app.vault.getAbstractFileByPath(unresolved.id) instanceof TFile) {
+    if (app?.vault.getAbstractFileByPath(unresolved.id) instanceof TFile) {
       void openRecord({ id: unresolved.id }, "same", { app });
     }
   }

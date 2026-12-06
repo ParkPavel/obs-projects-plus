@@ -1,5 +1,6 @@
 import { sameFiscalReceipt, type ElectronicReceipt } from "./electronicReceipt";
 import type { ScanFields } from "./scannedCode";
+import { toNumber } from "src/lib/engine/numeric";
 
 export const maxReceiptTextLength = 64 * 1024;
 const fiscalLine = /^(ФН|ФД|ФПД?)\s*[:#№]?\s*(\d{1,16})$/iu;
@@ -11,7 +12,7 @@ const fiscalFields: Record<string, string> = {
 };
 
 function cents(raw: string): number {
-  return Number(raw.replace(/[.,]/u, ""));
+  return toNumber(raw.replace(/[.,]/u, ""))!;
 }
 
 /** Accept compact fiscal receipt text only when both the identity and the item sum match QR. */
@@ -46,15 +47,16 @@ export function receiptFromText(input: string, reference: ScanFields): Electroni
     }
     if (printedTotal !== undefined || items.length >= 500) return;
     const name = (row[1] ?? lastLine).trim();
-    const quantity = Number(row[2]!.replace(",", "."));
+    const [whole, fraction = ""] = row[2]!.split(/[.,]/u);
+    const thousandths = toNumber(`${whole}${fraction.padEnd(3, "0")}`)!;
     const price = cents(row[3]!);
     const sum = cents(row[4]!);
-    const computed = Math.round(quantity * price);
+    const rounded = thousandths * price + 500;
     if (!/\p{L}/u.test(name) || receiptHeading.test(name) || name.length > 160 ||
-      quantity <= 0 || !Number.isSafeInteger(computed) || computed !== sum) return;
+      thousandths === 0 || !Number.isSafeInteger(rounded) || Math.floor(rounded / 1000) !== sum) return;
     itemTotal += sum;
     if (!Number.isSafeInteger(itemTotal)) return;
-    items.push({ name, quantity, price, total: sum });
+    items.push({ name, quantity: thousandths / 1000, price, total: sum });
     lastLine = "";
   }
   if (printedTotal === undefined || !items.length || itemTotal !== printedTotal || typeof ids["receipt_drive"] !== "string" ||

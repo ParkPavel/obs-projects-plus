@@ -26,6 +26,15 @@ it("reuses QR identity and returns matched single-line and split item rows", () 
   });
 });
 
+it("rounds half a cent correctly for a weighed product", () => {
+  const weighed = [
+    "ФН: 9287440303129485", "ФД: 13256", "ФП: 1432481966", "СОЛЬ 1,015 × 1,00 = 1,02", "ИТОГ = 1,02",
+  ].join("\n");
+  expect(receiptFromText(weighed, { ...reference, receipt_total: 1.02 })?.items).toEqual([
+    { name: "СОЛЬ", quantity: 1.015, price: 100, total: 102 },
+  ]);
+});
+
 it.each([
   ["9287440303129485", "9287440303129486"],
   ["013256", "013257"],

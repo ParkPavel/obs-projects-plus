@@ -173,7 +173,8 @@ describe("A168 — a target this view cannot show never becomes a click that did
     // (see `peekResolution.ts`), so the fallback now fires on `absent` —
     // filtered out, renamed, deleted, or unresolved — not on any null `peeked`,
     // which would also catch the first tick of a still-`loading` external peek.
-    expect(s).toMatch(/\$: if \(\$recordPeek !== null && peekResolution\?\.kind === "absent"\)/);
+    expect(s).toMatch(/\$: if \(\$recordPeek !== null && peekResolution\?\.kind === "absent" && !waitingForRename\)/);
+    expect(s).toMatch(/if \(app\?\.vault\.getAbstractFileByPath\(unresolved\.id\) instanceof TFile\)/);
     expect(s).toMatch(/openRecord\(\{ id: unresolved\.id \}, "same"/);
   });
 });
