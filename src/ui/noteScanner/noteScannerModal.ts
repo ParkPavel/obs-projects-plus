@@ -18,6 +18,8 @@ import ScanFileButton from "./ScanFileButton.svelte";
 import { receiptSectionForNote } from "./receiptSection";
 import { createScanImageReader } from "./readScanImage";
 import { ScannerCamera } from "./scannerCamera";
+import { decodeScannerPhoto } from "./scannerPhoto";
+import { hasReceiptOcrPack, installReceiptOcrPack, recognizeReceiptPhoto, ReceiptOcrPackError } from "./receiptOcr";
 import { mapReceiptFields, readReceiptMappings, receiptMappingSources, type ReceiptFormat, type ReceiptMapping } from "src/lib/noteScanner/receiptMapping";
 import { loadAppLocal, saveAppLocal } from "src/lib/appStorage";
 import { createDataSource } from "src/lib/datasources";
@@ -66,7 +68,6 @@ class NoteScannerModal extends ProjectTransferModal {
   private cameraChoice: import("obsidian").DropdownComponent | undefined;
   private cameraSetting: Setting | undefined;
   private video!: HTMLVideoElement;
-  private image!: HTMLImageElement;
   private preview!: HTMLElement;
   private status!: HTMLElement;
   private body!: HTMLElement;
@@ -77,6 +78,8 @@ class NoteScannerModal extends ProjectTransferModal {
   private readImage!: ReturnType<typeof createScanImageReader>;
   private currentDraft: ScanDraft;
   private receiptReference: ScanFields | undefined;
+  private receiptOcrRequest: AbortController | undefined;
+  private receiptOcrControls: ScanFileButton[] = [];
   private readonly profileKey = "scanner.receipt-mappings.v1";
   private receiptMappings = readReceiptMappings(loadAppLocal(this.profileKey));
   private rememberMappings = this.receiptMappings.length > 0;
@@ -100,7 +103,6 @@ class NoteScannerModal extends ProjectTransferModal {
     this.body = body;
     const scratch = body.createDiv({ attr: { hidden: true } });
     this.readImage = createScanImageReader(scratch.createEl("canvas"));
-    this.image = scratch.createEl("img", { attr: { alt: "" } });
     body.createEl("p", { text: t("target", { name: "file" in this.target ? this.target.file.path : this.target.label }) });
     this.status = actions.createEl("p", { cls: "ppp-transfer-status", attr: { role: "status", "aria-live": "polite" } });
     this.status.hidden = true;
@@ -227,9 +229,9 @@ class NoteScannerModal extends ProjectTransferModal {
     this.alive = false;
     this.camera?.dispose();
     this.previewSession++;
-    this.image?.removeAttribute("src");
     this.photoButton?.$destroy();
     this.receiptButton?.$destroy();
+    this.resetReceiptOcr();
     this.manualField?.$destroy();
     this.portionField?.$destroy();
     this.mappingInputs.forEach(input => input.$destroy());
@@ -247,6 +249,7 @@ class NoteScannerModal extends ProjectTransferModal {
     this.previewSession++;
     this.applyPreview = undefined;
     this.applyButton.buttonEl.hidden = true;
+    this.resetReceiptOcr();
     if (!continuation) {
       this.previewChoices = undefined;
       this.includeReceiptItems = true;
@@ -292,20 +295,17 @@ class NoteScannerModal extends ProjectTransferModal {
       return;
     }
     const session = this.previewSession;
-    const image = this.image;
-    const url = URL.createObjectURL(file);
     try {
-      image.src = url;
-      await image.decode();
-      if (!this.alive || this.previewSession !== session) return;
-      const code = this.readImage(this.kind, image) ?? this.readImage(this.kind, image, true);
-      if (code) await this.showPreview(code);
+      const { image, release } = await decodeScannerPhoto(file, this.contentEl.ownerDocument);
+      let code: ScannedCode | undefined;
+      try {
+        if (!this.alive || this.previewSession !== session) return;
+        code = this.readImage(this.kind, image) ?? this.readImage(this.kind, image, true);
+      } finally { release(); }
+      if (code) await this.showPreview(code, undefined, undefined, false, code.kind === "receipt" ? file : undefined);
       else this.report("invalid");
     } catch {
       if (this.alive && this.previewSession === session) this.report("invalid");
-    } finally {
-      if (image.src === url) image.removeAttribute("src");
-      URL.revokeObjectURL(url);
     }
   }
 
@@ -462,24 +462,86 @@ class NoteScannerModal extends ProjectTransferModal {
     return undefined;
   }
 
-  private addReceiptText(reference: ScanFields, session: number): void {
+  private resetReceiptOcr(): void {
+    this.receiptOcrRequest?.abort();
+    this.receiptOcrRequest = undefined;
+    this.receiptOcrControls.forEach(control => control.$destroy());
+    this.receiptOcrControls = [];
+  }
+
+  private addReceiptText(reference: ScanFields, session: number, photo?: File): void {
     const details = this.preview.createEl("details");
-    details.createEl("summary", { text: t("receipt-text") });
+    details.createEl("summary", { text: t("receipt-ocr-section") });
+    const current = () => this.alive && this.previewSession === session;
     let source: import("obsidian").TextAreaComponent;
-    new Setting(details).setName(t("receipt-text")).setDesc(t("receipt-text-hint")).addTextArea(input => {
-      source = input;
-      input.inputEl.setAttribute("aria-label", t("receipt-text"));
-      input.inputEl.maxLength = maxReceiptTextLength;
-      input.inputEl.spellcheck = false;
-    }).addButton(button => button.setButtonText(t("inspect")).onClick(() => {
-      if (!this.alive || this.previewSession !== session) return;
+    const submit = () => {
+      if (!current()) return;
       const receipt = receiptFromText(source.getValue(), reference);
       if (!receipt) {
         this.report("receipt-text-invalid");
         return;
       }
       void this.showPreview({ kind: "receipt", fields: reference }, undefined, receipt, true);
+    };
+    const install = new Setting(details).setName(t("receipt-ocr-pack")).setDesc(t("receipt-ocr-pack-hint"));
+    let installing = false;
+    const run = (file: File) => {
+      if (!current() || installing) return;
+      this.receiptOcrRequest?.abort();
+      const request = this.receiptOcrRequest = new AbortController();
+      const original = source.getValue();
+      const active = () => current() && !request.signal.aborted;
+      this.report("receipt-ocr-running");
+      void recognizeReceiptPhoto(this.app, file, details.ownerDocument, request.signal).then(text => {
+        if (!active()) return;
+        if (source.getValue() !== original) { this.report(); return; }
+        source.setValue(text);
+        submit();
+      }).catch((error: unknown) => {
+        if (!active()) return;
+        if (error instanceof ReceiptOcrPackError) {
+          install.settingEl.hidden = false;
+          this.report("receipt-ocr-pack-needed");
+        } else this.report("receipt-ocr-failed");
+      }).finally(() => {
+        if (this.receiptOcrRequest === request) this.receiptOcrRequest = undefined;
+      });
+    };
+    this.receiptOcrControls.push(new ScanFileButton({
+      target: install.controlEl, props: {
+        accept: ".zip,application/zip", label: t("receipt-ocr-install"), onSelect: (file: File) => {
+          if (installing || !current()) return;
+          installing = true;
+          this.receiptOcrRequest?.abort();
+          void installReceiptOcrPack(this.app, file).then(() => {
+            if (!current()) return;
+            install.settingEl.hidden = true;
+            this.report("receipt-ocr-ready");
+          }).catch(() => {
+            if (current()) this.report("receipt-ocr-pack-invalid");
+          }).finally(() => { installing = false; });
+        },
+      },
     }));
+    void hasReceiptOcrPack(this.app).then(installed => {
+      if (!current() || installing || !installed) return;
+      install.settingEl.hidden = true;
+      if (photo && !source.getValue()) {
+        details.open = true;
+        run(photo);
+      }
+    }).catch(() => undefined);
+    const capture = new Setting(details).setName(t("receipt-ocr-photo"));
+    if (photo) capture.addButton(button => button.setButtonText(t("receipt-ocr-current-photo")).onClick(() => run(photo)));
+    this.receiptOcrControls.push(new ScanFileButton({
+      target: capture.controlEl, props: { accept: "image/*", label: t("select-photo"), onSelect: run },
+    }));
+    new Setting(details).setName(t("receipt-text")).setDesc(t("receipt-text-hint")).addTextArea(input => {
+      source = input;
+      input.inputEl.setAttribute("aria-label", t("receipt-text"));
+      input.inputEl.maxLength = maxReceiptTextLength;
+      input.inputEl.spellcheck = false;
+    }).addButton(button => button.setButtonText(t("inspect")).onClick(submit));
   }
 
   private findLocalProduct(code: ProductCode, current: Record<string, unknown>): ScanFields | undefined {
@@ -576,7 +638,7 @@ class NoteScannerModal extends ProjectTransferModal {
     }
   }
 
-  private async showPreview(code: ScannedCode, remote?: ScanFields, receipt?: ElectronicReceipt, continuation = false): Promise<boolean> {
+  private async showPreview(code: ScannedCode, remote?: ScanFields, receipt?: ElectronicReceipt, continuation = false, photo?: File): Promise<boolean> {
     this.clearPreview(continuation);
     if (code.kind === "receipt" && !receipt) this.receiptReference = code.fields;
     const session = this.previewSession;
@@ -592,7 +654,7 @@ class NoteScannerModal extends ProjectTransferModal {
       const product = code.kind === "product" ? remote ?? this.findLocalProduct(code, current) : undefined;
       const heading = this.preview.createEl("h3", { text: t("preview"), attr: { tabindex: "-1" } });
       if (!product && !receipt) this.preview.createEl("p", { text: t(code.kind === "receipt" ? "receipt-missing" : "product-missing") });
-      if (code.kind === "receipt" && !receipt) this.addReceiptText(code.fields, session);
+      if (code.kind === "receipt" && !receipt) this.addReceiptText(code.fields, session, photo);
       if (code.kind === "product") this.addProductTools(code, product, session);
       const mapped = code.kind === "receipt" ? mapReceiptFields(code.fields, receipt, this.receiptMappings) : undefined;
       const sources = code.kind === "receipt" ? this.renderReceiptMappings(code, receipt, current, session) : undefined;

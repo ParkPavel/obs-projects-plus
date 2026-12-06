@@ -13,11 +13,11 @@ export function createScanImageReader(canvas: HTMLCanvasElement) {
   const context = canvas.getContext("2d", { willReadFrequently: true });
   const qr = new QRCodeReader();
   const product = new MultiFormatUPCEANReader();
-  return (kind: ScanMode, input: HTMLVideoElement | HTMLImageElement, rotate = false) => {
+  return (kind: ScanMode, input: HTMLVideoElement | HTMLImageElement | ImageBitmap, rotate = false) => {
     if (!context) return;
     const isVideo = "videoWidth" in input;
-    const width = isVideo ? input.videoWidth : input.naturalWidth;
-    const height = isVideo ? input.videoHeight : input.naturalHeight;
+    const width = isVideo ? input.videoWidth : "naturalWidth" in input ? input.naturalWidth : input.width;
+    const height = isVideo ? input.videoHeight : "naturalHeight" in input ? input.naturalHeight : input.height;
     if (!width || !height) return;
     const scale = Math.min(1, (isVideo ? 1000 : 1800) / Math.max(width, height));
     const w = Math.max(1, Math.round(width * scale));

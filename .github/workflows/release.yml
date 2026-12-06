@@ -35,6 +35,11 @@ jobs:
           npm ci
           npm run build
 
+      - name: Build offline receipt OCR pack
+        run: |
+          npm ci --prefix scripts/receipt-ocr --ignore-scripts
+          node scripts/receipt-ocr/build.mjs projects-plus-receipt-ocr-v1.zip
+
       - name: Verify release candidate before publishing
         run: |
           npm run lint
@@ -52,6 +57,7 @@ jobs:
           subject-path: |
             main.js
             styles.css
+            projects-plus-receipt-ocr-v1.zip
 
       - name: Create or update release
         env:
@@ -72,11 +78,11 @@ jobs:
             # release name to equal the tag, and only a beta may be a prerelease.
             gh release edit "$tag" --title="$tag" "$prerelease"
             gh release upload "$tag" \
-              main.js "$manifest" styles.css --clobber
+              main.js "$manifest" styles.css projects-plus-receipt-ocr-v1.zip --clobber
           else
             gh release create "$tag" \
               --title="$tag" \
               --generate-notes \
               "$prerelease" \
-              main.js "$manifest" styles.css
+              main.js "$manifest" styles.css projects-plus-receipt-ocr-v1.zip
           fi
