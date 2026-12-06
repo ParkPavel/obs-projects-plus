@@ -5,7 +5,7 @@
             "export-calendar-hint": "Import this .ics file in your calendar app and confirm its alert settings. Changes in Projects Plus require a new export.",
             "export-titles": "Include note titles",
             "export-file": "Export .ics",
-            "export-filename": "Projects Plus Reminders",
+            "export-filename": "Projects Plus reminders",
             "export-shared": "Calendar file shared. Finish importing it in your calendar app.",
             "export-saved": "Saved {{path}} at the root of this vault.",
             "export-empty": "There are no upcoming reminders to export.",
