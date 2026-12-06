@@ -8,9 +8,9 @@ const LITERAL = /^\^?[\p{L}\p{N}_ \t,:@#%&=/-]*\$?$/u;
 
 function isSimplePattern(source: string): boolean {
   const captured = /^\^?\((?:\?:|\?<[^>]+>)?([^()]*)\)\$?$/u.exec(source)?.[1];
-  // The anchored numeric suffix has one repetition and no competing suffix.
+  // Literal prefixes followed by one numeric capture have no competing suffix.
   return LITERAL.test(source)
-    || /^\^\(\?:[\p{L}\p{N}_ -]+\(\\d\+\)\)\$$/u.test(source)
+    || /^\^\(\?:(?:[\p{L}\p{N}_ -]+|\(\?:[\p{L}\p{N}_ -]+(?:\|[\p{L}\p{N}_ -]+)+\))\(\\d\+\)\)\$$/u.test(source)
     || (captured !== undefined && captured.split("|").every(part => LITERAL.test(part)));
 }
 
