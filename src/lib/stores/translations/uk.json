@@ -1,6 +1,15 @@
 ﻿{
     "translation": {
         "reminders": {
+            "export-calendar": "Системний календар",
+            "export-calendar-hint": "Імпортуйте файл .ics у програму календаря та перевірте параметри сповіщень. Після змін у Projects Plus потрібен новий експорт.",
+            "export-titles": "Додати назви нотаток",
+            "export-file": "Експортувати .ics",
+            "export-filename": "Нагадування Projects Plus",
+            "export-shared": "Файл передано. Завершіть імпорт у програмі календаря.",
+            "export-saved": "Файл {{path}} збережено в корені сховища.",
+            "export-empty": "Немає майбутніх нагадувань для експорту.",
+            "export-failed": "Не вдалося експортувати файл календаря.",
             "draft-reminder-preview": "Час нагадування · {{when}}",
             "draft-reminder-past": "Час нагадування вже минув.",
             "draft-reminder-retry": "Налаштувати нагадування",
@@ -70,6 +79,15 @@
             "failed": "Не вдалося перейменувати нотатку. Перевірте, чи вільне це ім’я."
         },
         "note-scanner": {
+            "receipt-provider": "Отримати позиції онлайн",
+            "receipt-provider-disclosure": "Дані фіскального QR і ваш API-токен буде надіслано на proverkacheka.com. Фото й нотатка залишаться на пристрої. Токен використовується лише для цього запиту.",
+            "receipt-provider-token": "API-токен «Перевірки чека»",
+            "receipt-provider-search": "Запитати позиції",
+            "receipt-provider-token-needed": "Введіть API-токен.",
+            "receipt-provider-loading": "Запитуємо позиції чека…",
+            "receipt-provider-no-result": "Сервіс не повернув сумісний чек.",
+            "receipt-provider-denied": "Сервіс відхилив запит. Перевірте токен, доступ і ліміт.",
+            "receipt-provider-failed": "Не вдалося отримати відповідь. Можна імпортувати чек або розпізнати його з фото.",
             "mapping-remember": "Запам’ятати зіставлення на цьому пристрої",
             "mapping-title": "Копіювати у мої властивості",
             "mapping-items": "Позиції чека",

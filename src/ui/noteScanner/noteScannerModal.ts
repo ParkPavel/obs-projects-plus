@@ -10,6 +10,7 @@ import { productCatalogueAllowed } from "src/lib/noteScanner/cataloguePreference
 import { decodeProductCatalogue, localProductFields, portionNutrition, productRequestUrl } from "src/lib/noteScanner/productCatalogue";
 import { MAX_RECEIPT_JSON_BYTES, parseElectronicReceiptJson, receiptIdentityConflicts, receiptTable, sameFiscalReceipt, updateScannedDraft, type ElectronicReceipt } from "src/lib/noteScanner/electronicReceipt";
 import { maxReceiptTextLength, receiptFromText } from "src/lib/noteScanner/receiptText";
+import { readReceiptProviderReply, receiptProviderForm, receiptProviderUrl } from "src/lib/noteScanner/receiptProvider";
 import { createTransferLayout, ProjectTransferModal } from "src/ui/projectFiles/transferModal";
 import TextField from "src/ui/components/fields/TextField.svelte";
 import ComboField from "src/ui/components/fields/ComboField.svelte";
@@ -336,12 +337,15 @@ class NoteScannerModal extends ProjectTransferModal {
     })).map(project => project.fieldConfig);
   }
 
-  private renderReceiptMappings(code: ScannedCode, receipt: ElectronicReceipt | undefined, current: Record<string, unknown>, session: number) {
+  private renderReceiptMappings(
+    code: ScannedCode, receipt: ElectronicReceipt | undefined, current: Record<string, unknown>,
+    schemas: ReturnType<NoteScannerModal["schemas"]>, session: number,
+  ) {
     const details = this.preview.createEl("details");
     details.open = this.receiptMappings.length > 0;
     details.createEl("summary", { text: t("mapping-title") });
     const sourcesByDestination = new Map(this.receiptMappings.map(row => [row.destination, row.source]));
-    const fieldOptions = new Set([...Object.keys(current), ...this.schemas().flatMap(schema => Object.keys(schema))]);
+    const fieldOptions = new Set([...Object.keys(current), ...schemas.flatMap(schema => Object.keys(schema))]);
     const options = namesToOptions([...fieldOptions]);
     const mappings: ReceiptMapping[] = [];
     for (const source of receiptMappingSources) {
@@ -415,7 +419,7 @@ class NoteScannerModal extends ProjectTransferModal {
 
   private addReceiptTools(receipt: ElectronicReceipt, current: Record<string, unknown>, session: number) {
     const details = this.preview.createEl("details");
-    details.open = receipt.origin === "recognized-text";
+    details.open = true;
     details.createEl("summary", { text: t("receipt-items", { count: String(receipt.items.length) }) });
     const list = details.createEl("ul");
     for (const item of receipt.items) {
@@ -467,6 +471,45 @@ class NoteScannerModal extends ProjectTransferModal {
     this.receiptOcrRequest = undefined;
     this.receiptOcrControls.forEach(control => control.$destroy());
     this.receiptOcrControls = [];
+  }
+
+  private addReceiptProvider(reference: ScanFields, session: number): void {
+    const details = this.preview.createEl("details", { cls: "ppp-transfer-disclosure" });
+    details.createEl("summary", { text: t("receipt-provider") });
+    details.createEl("p", { text: t("receipt-provider-disclosure") });
+    const current = () => this.alive && session === this.previewSession && this.canWrite();
+    let input: HTMLInputElement;
+    const row = new Setting(details).setName(t("receipt-provider-token")).addText(field => {
+      input = field.inputEl;
+      input.type = "password";
+      input.autocomplete = "off";
+      input.autocapitalize = "none";
+      input.spellcheck = false;
+      input.maxLength = 512;
+      input.setAttribute("aria-label", t("receipt-provider-token"));
+    });
+    row.addButton(button => button.setButtonText(t("receipt-provider-search")).onClick(() => {
+      if (!current()) return;
+      const body = receiptProviderForm(reference, input.value);
+      if (!body) { this.report("receipt-provider-token-needed"); input.focus(); return; }
+      input.value = "";
+      button.setDisabled(true);
+      this.report("receipt-provider-loading");
+      void requestUrl({
+        url: receiptProviderUrl, method: "POST", contentType: "application/x-www-form-urlencoded",
+        body: body.toString(), throw: false,
+      }).then(async response => {
+        if (!current()) return;
+        const result = readReceiptProviderReply(response.status, response.text, reference);
+        if (result.status !== "ok") { this.report(result.status); return; }
+        const fields = { ...result.receipt.fields, ...reference };
+        await this.showPreview({ kind: "receipt", fields }, undefined, result.receipt, true);
+      }).catch(() => {
+        if (current()) this.report("receipt-provider-failed");
+      }).finally(() => {
+        if (current()) button.setDisabled(false);
+      });
+    }));
   }
 
   private addReceiptText(reference: ScanFields, session: number, photo?: File): void {
@@ -654,16 +697,20 @@ class NoteScannerModal extends ProjectTransferModal {
       const product = code.kind === "product" ? remote ?? this.findLocalProduct(code, current) : undefined;
       const heading = this.preview.createEl("h3", { text: t("preview"), attr: { tabindex: "-1" } });
       if (!product && !receipt) this.preview.createEl("p", { text: t(code.kind === "receipt" ? "receipt-missing" : "product-missing") });
-      if (code.kind === "receipt" && !receipt) this.addReceiptText(code.fields, session, photo);
+      if (code.kind === "receipt" && !receipt) {
+        this.addReceiptProvider(code.fields, session);
+        this.addReceiptText(code.fields, session, photo);
+      }
       if (code.kind === "product") this.addProductTools(code, product, session);
+      const schemas = this.schemas();
       const mapped = code.kind === "receipt" ? mapReceiptFields(code.fields, receipt, this.receiptMappings) : undefined;
-      const sources = code.kind === "receipt" ? this.renderReceiptMappings(code, receipt, current, session) : undefined;
+      const sources = code.kind === "receipt" ? this.renderReceiptMappings(code, receipt, current, schemas, session) : undefined;
       if (sources && !mapped) this.preview.createEl("p", { text: t("mapping-invalid") });
       const label = (key: string) => {
         const source = sources?.get(key);
         return source ? `${key} ← ${t(source === "items" ? "mapping-items" : `fields.${source}`)}` : t(`fields.${key}`);
       };
-      const { changes, blocked } = planScanChanges({ ...code.fields, ...product, ...mapped?.mapped }, current, this.schemas(), mapped?.types);
+      const { changes, blocked } = planScanChanges({ ...code.fields, ...product, ...mapped?.mapped }, current, schemas, mapped?.types);
       const selectedSection = receipt ? this.addReceiptTools(receipt, current, session) : undefined;
       const choices = scanPreviewChoices(changes, sources, this.previewChoices);
       this.previewChoices = choices;

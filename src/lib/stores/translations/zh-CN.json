@@ -1,6 +1,15 @@
 ﻿{
     "translation": {
         "reminders": {
+            "export-calendar": "系统日历",
+            "export-calendar-hint": "将 .ics 文件导入日历应用并检查提醒设置。更改 Projects Plus 中的提醒后需要重新导出。",
+            "export-titles": "包含笔记标题",
+            "export-file": "导出 .ics",
+            "export-filename": "Projects Plus 提醒",
+            "export-shared": "文件已分享。请在日历应用中完成导入。",
+            "export-saved": "文件 {{path}} 已保存到仓库根目录。",
+            "export-empty": "没有可导出的待办提醒。",
+            "export-failed": "无法导出日历文件。",
             "draft-reminder-preview": "提醒时间：{{when}}",
             "draft-reminder-past": "提醒时间已过。",
             "draft-reminder-retry": "设置提醒",
@@ -70,6 +79,15 @@
             "failed": "无法重命名笔记。请检查名称是否已被占用。"
         },
         "note-scanner": {
+            "receipt-provider": "在线获取商品明细",
+            "receipt-provider-disclosure": "税务二维码中的数据和 API 令牌将发送至 proverkacheka.com。照片和笔记保留在设备上。令牌仅用于本次请求。",
+            "receipt-provider-token": "Proverka Cheka API 令牌",
+            "receipt-provider-search": "获取明细",
+            "receipt-provider-token-needed": "请输入 API 令牌。",
+            "receipt-provider-loading": "正在请求收据明细…",
+            "receipt-provider-no-result": "服务未返回兼容的收据。",
+            "receipt-provider-denied": "服务拒绝了请求。请检查令牌、访问权限和额度。",
+            "receipt-provider-failed": "无法获取响应。仍可导入收据或通过照片识别。",
             "mapping-remember": "在此设备上记住映射",
             "mapping-title": "复制到我的属性",
             "mapping-items": "收据商品",

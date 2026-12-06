@@ -18,11 +18,13 @@ import type { LatestProjectsPluginSettings } from "src/settings/settings";
 import { collectCalendarReminders } from "src/ui/views/Calendar/calendarReminderRules";
 import { calendarReminderScope } from "src/ui/views/Calendar/calendarReminderScope";
 import { CalendarDeliveries } from "src/lib/reminders/calendarDelivery";
+import { exportReminderCalendar } from "src/lib/reminders/calendarExport";
 
 const storageKey = "local-reminders.v1";
 const bannerKey = "reminders.desktop-banners";
 const calendarExceptionsKey = "reminders.calendar-exceptions.v1";
 const calendarDeliveriesKey = "reminders.calendar-deliveries.v1";
+const calendarExportKey = "reminders.calendar-export-id";
 const recordLimit = 500;
 const services = new WeakMap<App, Reminders>();
 type ShareSnapshot = { note: Record<string, unknown>; raw: unknown; rule: SharedReminder | undefined };
@@ -450,6 +452,17 @@ class Reminders {
     }
   }
 
+  exportCalendar(includeTitles: boolean, now: number): string | undefined {
+    const stored = loadAppLocal(calendarExportKey);
+    const namespace = stored && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(stored) ? stored : uuid();
+    const data = exportReminderCalendar(this.records, namespace, now, reminder => {
+      const note = includeTitles ? this.app.vault.getAbstractFileByPath(reminder.path) : undefined;
+      return note instanceof TFile ? note.basename : t("due");
+    });
+    if (data && stored !== namespace) saveAppLocal(calendarExportKey, namespace);
+    return data;
+  }
+
   private show(file?: TFile, event?: EventTimeMapping, canWriteNote?: () => boolean): void {
     this.close();
     this.dialog = new ReminderDialog(this, file, event, canWriteNote);
@@ -470,6 +483,8 @@ class ReminderDialog extends ProjectTransferModal {
   private share: ShareSnapshot | undefined;
   private shareOnSave = false;
   private following = false;
+  private exportTitles = false;
+  private exporting = false;
 
   constructor(
     private readonly reminders: Reminders,
@@ -603,7 +618,53 @@ class ReminderDialog extends ProjectTransferModal {
     const pending = new Set(upcoming);
     const history = this.reminders.rows.filter(row => !pending.has(row));
     this.renderReminderRows(body, "upcoming", upcoming.sort((first, second) => first.at - second.at));
+    if (upcoming.some(row => row.at > Date.now())) this.renderCalendarExport(body);
     this.renderReminderRows(body, "history", history.sort((first, second) => second.at - first.at));
+  }
+
+  private renderCalendarExport(body: HTMLElement): void {
+    const details = body.createEl("details", { cls: "ppp-transfer-disclosure" });
+    details.createEl("summary", { text: t("export-calendar") });
+    details.createEl("p", { text: t("export-calendar-hint") });
+    new Setting(details).setName(t("export-titles")).addToggle(toggle =>
+      toggle.setValue(this.exportTitles).onChange(value => { this.exportTitles = value; }));
+    const status = details.createEl("p", { attr: { role: "status" } });
+    new Setting(details).addButton(button => button.setButtonText(t("export-file")).setDisabled(this.exporting).onClick(() => {
+      if (this.exporting) return;
+      this.exporting = true;
+      button.setDisabled(true);
+      void this.saveCalendar(body.ownerDocument).then(message => { status.textContent = message; }, () => {
+        status.textContent = t("export-failed");
+      }).finally(() => {
+        this.exporting = false;
+        button.setDisabled(false);
+      });
+    }));
+  }
+
+  private async saveCalendar(document: Document): Promise<string> {
+    const now = Date.now();
+    const data = this.reminders.exportCalendar(this.exportTitles, now);
+    if (!data) return t("export-empty");
+    const base = `${t("export-filename")} ${new Date(now).toISOString().slice(0, 10)}`;
+    const navigator = document.defaultView?.navigator;
+    if (Platform.isMobile && navigator?.canShare && navigator.share) {
+      const share = { files: [new File([data], `${base}.ics`, { type: "text/calendar" })] };
+      try {
+        if (navigator.canShare(share)) {
+          await navigator.share(share);
+          return t("export-shared");
+        }
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") return "";
+        // Hosts can advertise sharing but reject this file type.
+      }
+    }
+    const { vault } = this.reminders.app;
+    let path = `${base}.ics`;
+    for (let suffix = 2; await vault.adapter.exists(path); suffix++) path = `${base} (${suffix}).ics`;
+    await vault.createBinary(path, new TextEncoder().encode(data).buffer);
+    return get(i18n).t("reminders.export-saved", { path });
   }
 
   private renderReminderRows(body: HTMLElement, title: string, rows: readonly LocalReminder[]): void {

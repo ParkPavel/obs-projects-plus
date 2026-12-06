@@ -1,6 +1,15 @@
 ﻿{
     "translation": {
         "reminders": {
+            "export-calendar": "System calendar",
+            "export-calendar-hint": "Import this .ics file in your calendar app and confirm its alert settings. Changes in Projects Plus require a new export.",
+            "export-titles": "Include note titles",
+            "export-file": "Export .ics",
+            "export-filename": "Projects Plus Reminders",
+            "export-shared": "Calendar file shared. Finish importing it in your calendar app.",
+            "export-saved": "Saved {{path}} at the root of this vault.",
+            "export-empty": "There are no upcoming reminders to export.",
+            "export-failed": "Couldn't export the calendar file.",
             "draft-reminder-preview": "Reminder time: {{when}}",
             "draft-reminder-past": "The reminder time has passed.",
             "draft-reminder-retry": "Set reminder",
@@ -70,6 +79,15 @@
             "failed": "Could not rename the note. Check that the name is available."
         },
         "note-scanner": {
+            "receipt-provider": "Get items online",
+            "receipt-provider-disclosure": "Send the fiscal QR data and your API token to proverkacheka.com. Your photo and note stay on this device. The token is used for this request only.",
+            "receipt-provider-token": "API token for Proverka Cheka",
+            "receipt-provider-search": "Request items",
+            "receipt-provider-token-needed": "Enter your API token.",
+            "receipt-provider-loading": "Requesting receipt items…",
+            "receipt-provider-no-result": "The service returned no compatible receipt.",
+            "receipt-provider-denied": "The service refused the request. Check your token, access and limit.",
+            "receipt-provider-failed": "Couldn't reach the receipt service. You can still import the receipt or use photo recognition.",
             "mapping-remember": "Remember mappings on this device",
             "mapping-title": "Copy to my properties",
             "mapping-items": "Receipt items",

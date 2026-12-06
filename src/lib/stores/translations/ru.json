@@ -1,6 +1,15 @@
 ﻿{
     "translation": {
         "reminders": {
+            "export-calendar": "Системный календарь",
+            "export-calendar-hint": "Импортируйте файл .ics в приложение календаря и проверьте его настройки оповещений. После изменений в Projects Plus потребуется новый экспорт.",
+            "export-titles": "Включить названия заметок",
+            "export-file": "Экспортировать .ics",
+            "export-filename": "Напоминания Projects Plus",
+            "export-shared": "Файл передан. Завершите импорт в приложении календаря.",
+            "export-saved": "Файл {{path}} сохранён в корне хранилища.",
+            "export-empty": "Нет предстоящих напоминаний для экспорта.",
+            "export-failed": "Не удалось экспортировать файл календаря.",
             "draft-reminder-preview": "Время напоминания · {{when}}",
             "draft-reminder-past": "Время напоминания уже прошло.",
             "draft-reminder-retry": "Настроить напоминание",
@@ -70,6 +79,15 @@
             "failed": "Не удалось переименовать заметку. Проверьте, свободно ли это имя."
         },
         "note-scanner": {
+            "receipt-provider": "Получить позиции онлайн",
+            "receipt-provider-disclosure": "Реквизиты фискального QR и ваш API-токен будут отправлены на proverkacheka.com. Фото и заметка останутся на устройстве. Токен используется только для этого запроса.",
+            "receipt-provider-token": "API-токен «Проверки чека»",
+            "receipt-provider-search": "Запросить позиции",
+            "receipt-provider-token-needed": "Введите API-токен.",
+            "receipt-provider-loading": "Запрашиваем позиции чека…",
+            "receipt-provider-no-result": "Сервис не вернул совместимый чек.",
+            "receipt-provider-denied": "Сервис отклонил запрос. Проверьте токен, доступ и лимит.",
+            "receipt-provider-failed": "Не удалось получить ответ. Можно импортировать чек или распознать его по фото.",
             "mapping-remember": "Запомнить сопоставления на этом устройстве",
             "mapping-title": "Перенос в мои свойства",
             "mapping-items": "Позиции чека",
