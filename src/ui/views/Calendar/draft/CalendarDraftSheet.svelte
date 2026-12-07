@@ -604,6 +604,8 @@
     cursor: pointer;
     padding-block: 0.5em;
     color: var(--text-normal);
+    min-block-size: var(--ppp-touch-target-min);
+    align-content: center;
   }
   .ppp-draft-sheet__field {
     display: flex;
@@ -671,10 +673,19 @@
     border-radius: var(--radius-m);
     background: var(--background-secondary);
   }
-  .ppp-draft-sheet__label { display: none; }
+  .ppp-draft-sheet__label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ppp-draft-sheet__confirm {
+    max-inline-size: 56%;
+    gap: 0.375em;
+    padding-inline: 0.625em;
+  }
   .ppp-draft-sheet--palette { max-block-size: 78%; }
   @container (min-width: 48em) {
-    .ppp-draft-sheet__label { display: inline; }
     .ppp-draft-sheet__confirm { gap: 0.5em; padding-inline: 1em; }
     .ppp-draft-sheet__palette { max-inline-size: 40em; }
   }

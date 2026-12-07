@@ -72,6 +72,7 @@ class NoteScannerModal extends ProjectTransferModal {
   private preview!: HTMLElement;
   private status!: HTMLElement;
   private body!: HTMLElement;
+  private sourceAction: HTMLButtonElement | undefined;
   private applyButton!: import("obsidian").ButtonComponent;
   private applyPreview: (() => void) | undefined;
   private previewChoices: ScanChoices | undefined;
@@ -108,7 +109,9 @@ class NoteScannerModal extends ProjectTransferModal {
     this.status = actions.createEl("p", { cls: "ppp-transfer-status", attr: { role: "status", "aria-live": "polite" } });
     this.status.hidden = true;
 
-    new Setting(body).setName(t("type")).addDropdown(dropdown => {
+    const options = body.createEl("details", { cls: "ppp-transfer-disclosure ppp-scan-options" });
+    options.createEl("summary", { text: t("scan-options") });
+    new Setting(options).setName(t("type")).addDropdown(dropdown => {
       dropdown.addOption("auto", t("scan-auto")).addOption("receipt", t("receipt")).addOption("product", t("product"))
         .setValue(this.kind).onChange(value => {
           this.kind = value === "product" || value === "receipt" ? value : "auto";
@@ -118,11 +121,15 @@ class NoteScannerModal extends ProjectTransferModal {
           upceSetting.settingEl.hidden = this.kind !== "product";
           receiptImport.hidden = this.kind === "product";
         });
+      dropdown.selectEl.setAttribute("aria-label", t("type"));
     });
+    const sources = body.createDiv({ cls: "ppp-scan-sources" });
+    body.insertBefore(sources, options);
     let cameraButton: import("obsidian").ButtonComponent | undefined;
     let focusButton: import("obsidian").ButtonComponent | undefined;
-    new Setting(body).setName(t("camera")).setDesc(t("camera-description")).addButton(button => {
-      cameraButton = button.setButtonText(t("start-camera")).onClick(() => {
+    new Setting(sources).setName(t("camera")).setDesc(t("camera-description")).addButton(button => {
+      this.sourceAction = button.buttonEl;
+      cameraButton = button.setButtonText(t("start-camera")).setCta().onClick(() => {
         if (this.camera?.active) this.camera.stop();
         else void this.startCamera();
       });
@@ -139,7 +146,7 @@ class NoteScannerModal extends ProjectTransferModal {
       });
       button.buttonEl.hidden = true;
     });
-    this.cameraSetting = new Setting(body).setName(t("camera-device")).addDropdown(dropdown => {
+    this.cameraSetting = new Setting(sources).setName(t("camera-device")).addDropdown(dropdown => {
       this.cameraChoice = dropdown;
       dropdown.selectEl.setAttribute("aria-label", t("camera-device"));
       dropdown.onChange(device => {
@@ -151,7 +158,7 @@ class NoteScannerModal extends ProjectTransferModal {
       });
     });
     this.cameraSetting.settingEl.hidden = true;
-    this.video = body.createEl("video", {
+    this.video = sources.createEl("video", {
       cls: "ppp-scan-video",
       attr: { playsinline: "", muted: "", "aria-hidden": "true" },
     });
@@ -159,16 +166,17 @@ class NoteScannerModal extends ProjectTransferModal {
     this.video.hidden = true;
     this.camera = new ScannerCamera(this.video, () => this.report("camera-unavailable"), enabled => {
       cameraButton?.setButtonText(t(enabled ? "stop-camera" : "start-camera"));
+      cameraButton?.buttonEl.classList.toggle("mod-cta", !enabled);
       if (focusButton) {
         focusButton.setDisabled(false);
         focusButton.buttonEl.hidden = !this.camera?.canRefocus;
       }
     });
     this.photoButton = new ScanFileButton({
-      target: new Setting(body).setName(t("photo")).controlEl,
+      target: new Setting(sources).setName(t("photo")).controlEl,
       props: { label: t("select-photo"), accept: "image/*", onSelect: (file: File) => { void this.readPhoto(file); } },
     });
-    const receiptImport = body.createEl("details", { cls: "ppp-transfer-disclosure" });
+    const receiptImport = options.createEl("details", { cls: "ppp-transfer-disclosure" });
     receiptImport.createEl("summary", { text: t("receipt-file") });
     const receiptSetting = new Setting(receiptImport);
     this.receiptButton = new ScanFileButton({
@@ -194,9 +202,9 @@ class NoteScannerModal extends ProjectTransferModal {
 
     let manual = "";
     let upce = false;
-    const upceSetting = new Setting(body).setName(t("upce")).addToggle(toggle => toggle.onChange(value => { upce = value; }));
+    const upceSetting = new Setting(options).setName(t("upce")).addToggle(toggle => toggle.onChange(value => { upce = value; }));
     upceSetting.settingEl.hidden = true;
-    const manualSetting = new Setting(body).setName(t("manual"));
+    const manualSetting = new Setting(options).setName(t("manual"));
     const inspect = () => {
       this.camera?.stop();
       this.clearPreview();
@@ -217,7 +225,7 @@ class NoteScannerModal extends ProjectTransferModal {
     manualSetting.addButton(button => button.setButtonText(t("inspect")).onClick(() => {
       if (this.manualField?.syncForSubmit()) inspect();
     }));
-    this.preview = body.createDiv();
+    this.preview = body.createDiv({ cls: "ppp-scan-preview" });
     new Setting(actions)
       .addButton(button => button.setButtonText(get(i18n).t("common.cancel")).onClick(() => this.close()))
       .addButton(button => {
@@ -695,11 +703,20 @@ class NoteScannerModal extends ProjectTransferModal {
         return false;
       }
       const product = code.kind === "product" ? remote ?? this.findLocalProduct(code, current) : undefined;
-      const heading = this.preview.createEl("h3", { text: t("preview"), attr: { tabindex: "-1" } });
+      const bar = this.preview.createDiv({ cls: "ppp-scan-preview-bar" });
+      const heading = bar.createEl("h3", { text: t("preview"), attr: { tabindex: "-1" } });
+      const retry = bar.createEl("button", { text: t("scan-again"), attr: { type: "button" } });
+      retry.addEventListener("click", () => {
+        this.camera?.stop();
+        this.receiptReference = undefined;
+        this.clearPreview();
+        this.body.scrollTop = 0;
+        this.sourceAction?.focus({ preventScroll: true });
+      });
       if (!product && !receipt) this.preview.createEl("p", { text: t(code.kind === "receipt" ? "receipt-missing" : "product-missing") });
       if (code.kind === "receipt" && !receipt) {
-        this.addReceiptProvider(code.fields, session);
         this.addReceiptText(code.fields, session, photo);
+        this.addReceiptProvider(code.fields, session);
       }
       if (code.kind === "product") this.addProductTools(code, product, session);
       const schemas = this.schemas();

@@ -6,6 +6,7 @@
   import { createEventDispatcher } from "svelte";
   import { i18n } from "src/lib/stores/i18n";
   import { isTouchDevice } from "src/lib/stores/ui";
+  import { scrollHorizontalFromWheel } from "src/ui/actions/scrollHorizontalFromWheel";
 
   export let activeTab: SettingsTabId;
 
@@ -43,22 +44,8 @@
     }
   }
   
-  // Wheel scroll for pointer devices (mouse/trackpad) - not touch
   function handleWheel(event: WheelEvent) {
-    if (!tabsContainer || $isTouchDevice) return; // Only on pointer devices
-    
-    // Always handle wheel on pointer devices (hovering = intent to scroll)
-    const isHorizontalWheel = Math.abs(event.deltaX) > Math.abs(event.deltaY);
-    
-    event.preventDefault();
-    
-    if (isHorizontalWheel) {
-      // Horizontal trackpad scroll
-      tabsContainer.scrollLeft += event.deltaX;
-    } else {
-      // Vertical wheel = horizontal scroll (desired UX for horizontal tabs)
-      tabsContainer.scrollLeft += event.deltaY;
-    }
+    if (tabsContainer && !$isTouchDevice) scrollHorizontalFromWheel(tabsContainer, event);
   }
 </script>
 
@@ -108,7 +95,7 @@
     cursor: pointer;
     font-size: var(--ppp-font-size-xs, 0.6875rem);
     white-space: nowrap;
-    transition: all 0.15s ease;
+    transition: color 0.15s ease, border-color 0.15s ease;
     min-height: 2.5rem;
     flex-shrink: 0;
   }
@@ -130,15 +117,19 @@
     border-radius: var(--ppp-radius-md, 0.25rem);
   }
 
-  /* Mobile: меньше padding */
   @media (max-width: 30rem) {
     .tabs {
       padding: 0 0.5rem;
     }
     button {
-      padding: 0.375rem 0.375rem;
-      font-size: 0.625rem;
+      padding: 0.375rem 0.5rem;
+      font-size: var(--font-ui-small);
+      min-height: var(--ppp-touch-target-min);
     }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button { transition: none; }
   }
 
   /* ios-t1: a finger-sized tab on touch — a short label ("Вид") is narrower

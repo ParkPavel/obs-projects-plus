@@ -1,6 +1,11 @@
 ﻿{
     "translation": {
         "reminders": {
+            "close-centre": "关闭",
+            "delivery-settings": "通知设置",
+            "no-upcoming": "没有即将到来的提醒。",
+            "banner-on": "此仓库已启用系统横幅。",
+            "send-test-banner": "发送测试通知",
             "export-calendar": "系统日历",
             "export-calendar-hint": "将 .ics 文件导入日历应用并检查提醒设置。更改 Projects Plus 中的提醒后需要重新导出。",
             "export-titles": "包含笔记标题",
@@ -79,6 +84,8 @@
             "failed": "无法重命名笔记。请检查名称是否已被占用。"
         },
         "note-scanner": {
+            "scan-options": "其他输入方式",
+            "scan-again": "重新扫描",
             "receipt-provider": "在线获取商品明细",
             "receipt-provider-disclosure": "税务二维码中的数据和 API 令牌将发送至 proverkacheka.com。照片和笔记保留在设备上。令牌仅用于本次请求。",
             "receipt-provider-token": "Proverka Cheka API 令牌",

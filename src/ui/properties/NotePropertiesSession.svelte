@@ -111,6 +111,7 @@
   let showHidden = false;
   let collapsed = false;
   let noteNameField: TextField | null = null;
+  let noteNameTrigger: HTMLButtonElement;
   let editingNoteName = false;
   let noteNameDraft = "";
   let noteNameError = "";
@@ -747,10 +748,16 @@
     noteNameField?.select();
   }
 
+  async function endNoteRename(): Promise<void> {
+    editingNoteName = false;
+    await tick();
+    if (isCurrent()) noteNameTrigger?.focus({ preventScroll: true });
+  }
+
   async function saveNoteName(): Promise<void> {
     if (savingNoteName || readonly || !isCurrent() || noteNameField?.isComposing()) return;
     const name = noteNameDraft.trim();
-    if (name === file.basename) { editingNoteName = false; return; }
+    if (name === file.basename) { void endNoteRename(); return; }
     if (!name || name.startsWith(".") || /[\\/:*?"<>|\u0000-\u001f]|\.$/.test(name) ||
       /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name) || !isValidPath(name)) {
       noteNameError = t("note-rename.invalid");
@@ -767,7 +774,7 @@
         await ownerApp.fileManager.renameFile(target, destination);
         return true;
       });
-      if (applied) editingNoteName = false;
+      if (applied) void endNoteRename();
       else if (isCurrent()) noteNameError = t("note-rename.failed");
     } finally { savingNoteName = false; }
   }
@@ -904,8 +911,10 @@
       {#if !readonly}
         <button
           type="button"
+          bind:this={noteNameTrigger}
           class="ppp-note-props__icon clickable-icon"
           aria-label={t("note-rename.title")}
+          aria-expanded={editingNoteName}
           title={t("note-rename.title")}
           on:click={() => void beginNoteRename()}
         ><Icon name="pencil" size="sm" /></button>
@@ -928,23 +937,25 @@
   </header>
 
   {#if editingNoteName && !readonly}
-    <TextField
-      bind:this={noteNameField}
-      value={file.basename}
-      ariaLabel={t("note-rename.title")}
-      error={Boolean(noteNameError)}
-      disabled={savingNoteName}
-      on:input={(event) => { noteNameDraft = event.detail; noteNameError = ""; }}
-      on:commit={(event) => { if (event.detail.reason === "enter") void saveNoteName(); }}
-      on:cancel={() => { editingNoteName = false; }}
-    />
-    <div class="ppp-note-props__head-actions">
-      <button type="button" disabled={savingNoteName} on:click={() => { editingNoteName = false; }}>{t("common.cancel")}</button>
-      <button type="button" class="mod-cta" disabled={savingNoteName} on:click={() => void saveNoteName()}>{t("modals.note.edit.save")}</button>
+    <div class="ppp-note-props__note-name">
+      <TextField
+        bind:this={noteNameField}
+        value={file.basename}
+        ariaLabel={t("note-rename.title")}
+        error={Boolean(noteNameError)}
+        disabled={savingNoteName}
+        on:input={(event) => { noteNameDraft = event.detail; noteNameError = ""; }}
+        on:commit={(event) => { if (event.detail.reason === "enter") void saveNoteName(); }}
+        on:cancel={() => void endNoteRename()}
+      />
+      <div class="ppp-note-props__head-actions">
+        <button type="button" disabled={savingNoteName} on:click={() => void endNoteRename()}>{t("common.cancel")}</button>
+        <button type="button" class="mod-cta" disabled={savingNoteName} on:click={() => void saveNoteName()}>{t("modals.note.edit.save")}</button>
+      </div>
+      {#if noteNameError}
+        <div class="ppp-note-props__error" role="alert">{noteNameError}</div>
+      {/if}
     </div>
-    {#if noteNameError}
-      <div class="ppp-note-props__error" role="alert">{noteNameError}</div>
-    {/if}
   {/if}
 
   {#if !collapsed}
@@ -1232,6 +1243,16 @@
     justify-content: space-between;
     gap: 0.6em;
   }
+  .ppp-note-props__note-name {
+    display: grid;
+    gap: var(--size-4-2);
+    min-inline-size: 0;
+    margin-block-end: var(--size-4-2);
+    padding: var(--size-4-2);
+    border-radius: var(--radius-m);
+    background: var(--background-secondary);
+  }
+  .ppp-note-props__note-name > .ppp-note-props__head-actions { justify-content: flex-end; }
   .ppp-note-props__head-actions {
     display: flex;
     align-items: center;
