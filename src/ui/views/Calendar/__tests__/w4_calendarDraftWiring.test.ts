@@ -86,15 +86,15 @@ describe("calendar creation opens an in-view draft, not a modal", () => {
 });
 
 describe("the calendar draws the draft beside the notes", () => {
-  it("the processed frame is the frame plus the draft, never the draft alone", () => {
-    expect(view).toMatch(/displayFrame = shownDraft \? \{ \.\.\.frame, records: \[\.\.\.frame\.records, shownDraft\] \} : frame/);
-    expect(view).toMatch(/updateProcessedData\(processedStartField, colorConfig, records, fields, dataVersion, draftKey, displayFrame,/);
+  it("passes the source and the transient draft separately to the calendar processor", () => {
+    expect(view).toMatch(/updateProcessedData\(processedStartField, colorConfig, records, fields, dataVersion, shownDraft,/);
   });
 
   it("draft revisions reuse source processing and only process the transient record", () => {
     const body = fnBody(view, /function updateProcessedData\(/);
     expect(body).toMatch(/const versionKey = String\(dv\);/);
-    expect(body).toMatch(/fr\.records\.find\(\(record\) => isDraftId\(record\.id\)\)/);
+    expect(body).toMatch(/processCalendarData\(\{ fields: frameFields, records: recs \}/);
+    expect(body).toMatch(/processCalendarData\(\{ fields: frameFields, records: \[previewRecord\] \}/);
     expect(body).toMatch(/mergeCalendarPreview/);
     expect(body).toMatch(/versionKey !== lastProcessedKey/);
     expect(hasIdentifier(view, "lastProcessedVersion")).toBe(false);
