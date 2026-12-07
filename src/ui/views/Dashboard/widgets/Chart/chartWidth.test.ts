@@ -85,8 +85,9 @@ describe("#166 — ChartWidget passes the measured width, not a constant", () =>
   test("the wrapper is measured", () => {
     expect(SOURCE).toContain("bind:contentRect");
     expect(SOURCE).toContain(
-      "resolveChartWidth(contentRect?.width, chartWidth)"
+      "scheduleChartWidth(chartElement, contentRect?.width)"
     );
+    expect(SOURCE).toContain("resolveChartWidth(width, chartWidth)");
   });
 
   test("no chart is handed a numeric width literal", () => {

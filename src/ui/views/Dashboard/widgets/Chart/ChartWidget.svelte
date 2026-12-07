@@ -89,8 +89,26 @@
    * version, compiles to an injected `<iframe>` plus a `style.position` write.
    */
   let contentRect: DOMRectReadOnly | undefined = undefined;
+  let chartElement: HTMLDivElement;
   let chartWidth: number = CHART_WIDTH_FALLBACK;
-  $: chartWidth = resolveChartWidth(contentRect?.width, chartWidth);
+  let nextChartWidth = chartWidth;
+  let cancelWidthUpdate: (() => void) | undefined;
+  $: scheduleChartWidth(chartElement, contentRect?.width);
+
+  function scheduleChartWidth(node: HTMLDivElement, width: number | undefined) {
+    const view = node?.ownerDocument.defaultView;
+    if (!view || width === undefined) return;
+    nextChartWidth = resolveChartWidth(width, chartWidth);
+    if (nextChartWidth === chartWidth || cancelWidthUpdate) return;
+    // Updating SVG geometry can resize the observed element. Commit outside
+    // ResizeObserver delivery to avoid another invalidation in the same pass.
+    const frame = view.requestAnimationFrame(() => {
+      cancelWidthUpdate = undefined;
+      chartWidth = nextChartWidth;
+    });
+    cancelWidthUpdate = () => view.cancelAnimationFrame(frame);
+  }
+  onDestroy(() => cancelWidthUpdate?.());
 
   const EMPTY_CHART: ChartData = { labels: [], series: [] };
 
@@ -188,7 +206,7 @@
 </script>
 
 {#if config.title}<div class="ppp-chart-title">{config.title}</div>{/if}
-<div class="ppp-chart-widget" class:ppp-chart-widget--degenerate={isDegenerate} style={isDegenerate ? "" : `min-height: ${toRem(heightPx)}`} bind:contentRect>
+<div class="ppp-chart-widget" class:ppp-chart-widget--degenerate={isDegenerate} style={isDegenerate ? "" : `min-height: ${toRem(heightPx)}`} bind:this={chartElement} bind:contentRect>
   {#if isDegenerate}
     <div class="ppp-chart-degenerate-hint" role="note">
       <span class="ppp-chart-degenerate-hint__icon" aria-hidden="true">⚠</span>
