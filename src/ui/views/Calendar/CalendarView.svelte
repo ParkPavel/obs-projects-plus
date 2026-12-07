@@ -271,10 +271,10 @@
   )) draftCtl.cancel();
   $: draftUntitled = $i18n.t("modals.note.create.untitled");
   $: shownDraft = draftState.draft ? draftRecord(draftState.draft, draftUntitled) : null;
-  $: draftStatusOptions = namesToOptions(valueSuggestions(records, fields.find((f) => f.name === draftMap.status), { templateFolders: templateFoldersOf($app) }));
-  $: draftKey = draftState.draft ? `${draftState.draft.session}.${draftState.draft.revision}` : "";
-  // The draft is added to the frame, never put in its place.
-  $: displayFrame = shownDraft ? { ...frame, records: [...frame.records, shownDraft] } : frame;
+  $: hasDraft = Boolean(draftState.draft);
+  $: draftStatusOptions = hasDraft && draftMap.status
+    ? namesToOptions(valueSuggestions(records, fields.find((f) => f.name === draftMap.status), { templateFolders: templateFoldersOf($app) }))
+    : [];
 
   // Agenda records filtering (v3.0.4)
   // Standard mode: use all records (AgendaSidebar handles its own date filtering)
@@ -1301,19 +1301,17 @@
   // Function body is NOT analyzed for $: dependencies — only the explicit arguments are tracked.
   // w4-calendar-draft: a draft is drawn even before the frame has a date field.
   $: processedStartField = dateField?.name ?? (shownDraft ? draftMap.start : undefined);
-  $: updateProcessedData(processedStartField, colorConfig, records, fields, dataVersion, draftKey, displayFrame, getRecordColor, project.dateFormat?.writeFormat);
+  $: updateProcessedData(processedStartField, colorConfig, records, fields, dataVersion, shownDraft, getRecordColor, project.dateFormat?.writeFormat);
   function updateProcessedData(
     startField: string | undefined,
     cfg: typeof config,
     recs: typeof records,
     frameFields: typeof fields,
     dv: typeof dataVersion,
-    dk: string,
-    fr: typeof frame,
+    previewRecord: DataRecord | null,
     getColor: typeof getRecordColor,
     writeFormat?: string
   ): void {
-    const previewRecord = dk ? fr.records.find((record) => isDraftId(record.id)) : undefined;
     if (startField && cfg && recs && frameFields && (recs.length > 0 || previewRecord)) {
       // Cheap change detection: dataVersion increments on every data update,
       // configKey only includes fields that affect processing
@@ -1326,14 +1324,14 @@
         lastProcessedRecords = recs;
         lastProcessedFields = frameFields;
         lastProcessedColor = getColor;
-        cachedBaseProcessedData = processCalendarData({ ...fr, fields: frameFields, records: recs }, cfg, getColor, writeFormat, startField);
+        cachedBaseProcessedData = processCalendarData({ fields: frameFields, records: recs }, cfg, getColor, writeFormat, startField);
         calendarLogger.debug('[Perf] processCalendarData called', { data: { dataVersion: dv, records: recs.length } });
       }
       if (!cachedBaseProcessedData) return;
       cachedProcessedData = previewRecord
         ? mergeCalendarPreview(
           cachedBaseProcessedData,
-          processCalendarData({ ...fr, fields: frameFields, records: [previewRecord] }, cfg, getColor, writeFormat, startField)
+          processCalendarData({ fields: frameFields, records: [previewRecord] }, cfg, getColor, writeFormat, startField)
         )
         : cachedBaseProcessedData;
     } else {

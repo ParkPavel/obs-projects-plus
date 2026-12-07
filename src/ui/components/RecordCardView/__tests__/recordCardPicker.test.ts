@@ -73,6 +73,26 @@ async function openPicker(): Promise<HTMLInputElement> {
 }
 
 describe("RecordCardView — icon picker", () => {
+  it("returns focus before making the closed record panel inert", async () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    try {
+      opener.focus();
+      const { component } = mount(recordWith("star"));
+      await tick();
+      const panel = document.querySelector(".ppp-slide-in-panel")!;
+      expect(panel).not.toHaveAttribute("inert");
+      expect(panel).toContainElement(document.activeElement as HTMLElement);
+
+      component.$set({ open: false });
+      await tick();
+      expect(opener).toHaveFocus();
+      expect(panel).toHaveAttribute("inert");
+    } finally {
+      opener.remove();
+    }
+  });
+
   it("is seeded with the record's icon and keeps the typed one across a flush", async () => {
     const { saved } = mount(recordWith("🔥"));
     await tick();

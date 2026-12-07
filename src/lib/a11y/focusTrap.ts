@@ -57,6 +57,8 @@ export function focusableWithin(node: HTMLElement): HTMLElement[] {
 export interface FocusTrapOptions {
   /** Inactive traps do nothing, so a closed panel costs nothing. */
   readonly active?: boolean;
+  /** Remove a closed surface from hit testing, tab order and the accessibility tree. */
+  readonly inertWhenInactive?: boolean;
 }
 
 interface TrapState {
@@ -116,19 +118,26 @@ export function focusTrap(node: HTMLElement, options: FocusTrapOptions = {}) {
     // Otherwise the caller has moved it somewhere on purpose and stealing it
     // would be the same rudeness in the opposite direction.
     const active = node.ownerDocument.activeElement;
-    const stillInside = active === node || (active instanceof Node && node.contains(active));
-    if (stillInside && back instanceof HTMLElement && back.isConnected) {
-      back.focus();
+    const HTMLElementInWindow = node.ownerDocument.defaultView?.HTMLElement;
+    if (node.contains(active) && HTMLElementInWindow && back instanceof HTMLElementInWindow && back.isConnected) {
+      back.focus({ preventScroll: true });
     }
   }
 
-  if (options.active !== false) activate();
+  function update(next: FocusTrapOptions) {
+    if (next.active === false) {
+      deactivate();
+      if (next.inertWhenInactive) node.setAttribute("inert", "");
+    } else {
+      if (next.inertWhenInactive) node.removeAttribute("inert");
+      activate();
+    }
+  }
+
+  update(options);
 
   return {
-    update(next: FocusTrapOptions) {
-      if (next.active === false) deactivate();
-      else activate();
-    },
+    update,
     destroy() {
       deactivate();
     },

@@ -264,6 +264,12 @@
 </div>
 
 <style>
+  /* Obsidian's aria-label tooltip expects an HTMLElement. Preserve the SVG
+     labels for assistive technology and use the chart's own value tooltips. */
+  .ppp-chart-widget :global(svg[aria-label]) {
+    --no-tooltip: true;
+  }
+
   /* The legend of every chart type. It lived in PieChart's scoped block, so
      the bar and line legends rendered as large plain text (visual check). */
   :global(.ppp-chart-legend) {
