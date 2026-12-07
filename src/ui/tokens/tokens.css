@@ -824,8 +824,8 @@ body {
   justify-content: space-between;
   gap: var(--size-4-2);
 }
-.ppp-note-scanner .ppp-scan-preview-bar > h3,
-.ppp-reminder-centre .ppp-transfer-body h3:first-child { margin-block-start: 0; }
+.ppp-note-scanner .ppp-scan-preview-bar > h3 { margin-block-start: 0; }
+.ppp-reminder-centre .extra-setting-button { min-inline-size: var(--ppp-touch-target-min); min-block-size: var(--ppp-touch-target-min); }
 .ppp-note-scanner .ppp-scan-preview-bar > h3 { margin-block-end: 0; }
 .ppp-note-scanner .ppp-transfer-body > p:first-child,
 .ppp-reminder-centre .setting-item-name,

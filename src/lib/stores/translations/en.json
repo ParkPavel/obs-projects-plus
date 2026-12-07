@@ -1,6 +1,8 @@
 ﻿{
     "translation": {
         "reminders": {
+            "delivery-on": "Delivery · system banners on",
+            "delivery-off": "Delivery · system banners off",
             "close-centre": "Close",
             "delivery-settings": "Delivery settings",
             "no-upcoming": "No upcoming reminders.",

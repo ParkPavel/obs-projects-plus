@@ -515,15 +515,15 @@ class ReminderDialog extends ProjectTransferModal {
       return;
     }
     this.contentEl.addClass("ppp-reminder-centre");
-    this.centreBody = body.createDiv();
+    const delivery = body.createEl("details", { cls: "ppp-transfer-disclosure" });
+    const summary = delivery.createEl("summary", { text: t("delivery-settings") });
+    delivery.createEl("p", { text: t("local-delivery") });
+    if (Platform.isDesktop) this.renderBannerSettings(delivery, summary);
     this.calendarExport = this.renderCalendarExport(body);
+    this.centreBody = body.createDiv();
     this.centreHistory = body.createEl("details", { cls: "ppp-transfer-disclosure" });
     this.centreHistory.createEl("summary", { text: t("history") });
     this.historyRows = this.centreHistory.createDiv();
-    const delivery = body.createEl("details", { cls: "ppp-transfer-disclosure", attr: { open: "" } });
-    delivery.createEl("summary", { text: t("delivery-settings") });
-    delivery.createEl("p", { text: t("local-delivery") });
-    if (Platform.isDesktop) this.renderBannerSettings(delivery);
     this.refreshCentre();
   }
 
@@ -624,21 +624,28 @@ class ReminderDialog extends ProjectTransferModal {
     this.renderReminderRows(this.historyRows, history.sort((first, second) => second.at - first.at));
   }
 
-  private renderBannerSettings(body: HTMLElement): void {
+  private renderBannerSettings(body: HTMLElement, summary: HTMLElement): void {
     const setting = new Setting(body).setName(t("banner"));
     const status = body.createEl("p", { cls: "ppp-transfer-status", attr: { role: "status" } });
     const enabled = () => loadAppLocal(bannerKey) === "true";
+    const showPreference = () => {
+      summary.textContent = t(enabled() ? "delivery-on" : "delivery-off");
+    };
+    showPreference();
     setting.addToggle(toggle => {
+      toggle.toggleEl.setAttribute("aria-label", t("banner"));
       toggle.setValue(enabled()).setTooltip(t("banner")).onChange(async value => {
         if (!value) {
           saveAppLocal(bannerKey, "false");
           status.textContent = t("banner-disabled");
+          showPreference();
           return;
         }
         toggle.setDisabled(true);
         const ok = await this.reminders.enableDesktopBanners();
         toggle.setValue(ok).setDisabled(false);
         status.textContent = t(ok ? "banner-on" : "banner-unavailable");
+        showPreference();
       });
     });
     setting.addButton(button => button.setButtonText(t("send-test-banner")).onClick(() => {
@@ -708,11 +715,16 @@ class ReminderDialog extends ProjectTransferModal {
           if (!(file instanceof TFile)) return;
           this.close();
           void this.app.workspace.getLeaf(false).openFile(file);
-        })).addButton(button => button.setButtonText(t(row.shared ? "shared-stop-local" : row.calendar !== undefined ? "calendar-mute" : "remove")).onClick(() => {
-          if (row.calendar !== undefined) this.reminders.overrideCalendar(row.path, true);
-          else this.reminders.cancel(row.path);
-          this.refreshCentre();
-        }));
+        })).addExtraButton(button => {
+          const label = t(row.shared ? "shared-stop-local" : row.calendar !== undefined ? "calendar-mute" : "remove");
+          button.setIcon(row.shared || row.calendar !== undefined ? "bell-off" : "trash-2").setTooltip(label);
+          button.extraSettingsEl.setAttribute("aria-label", label);
+          button.onClick(() => {
+            if (row.calendar !== undefined) this.reminders.overrideCalendar(row.path, true);
+            else this.reminders.cancel(row.path);
+            this.refreshCentre();
+          });
+        });
     }
   }
 

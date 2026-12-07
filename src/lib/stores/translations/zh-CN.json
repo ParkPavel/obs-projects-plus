@@ -1,6 +1,8 @@
 ﻿{
     "translation": {
         "reminders": {
+            "delivery-on": "通知方式 · 系统横幅已启用",
+            "delivery-off": "通知方式 · 系统横幅已关闭",
             "close-centre": "关闭",
             "delivery-settings": "通知设置",
             "no-upcoming": "没有即将到来的提醒。",

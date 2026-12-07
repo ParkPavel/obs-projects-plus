@@ -1,6 +1,8 @@
 ﻿{
     "translation": {
         "reminders": {
+            "delivery-on": "Доставка · системні банери увімкнено",
+            "delivery-off": "Доставка · системні банери вимкнено",
             "close-centre": "Закрити",
             "delivery-settings": "Доставка сповіщень",
             "no-upcoming": "Немає майбутніх нагадувань.",
