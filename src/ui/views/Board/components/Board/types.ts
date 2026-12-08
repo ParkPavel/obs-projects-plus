@@ -1,4 +1,5 @@
 import type { DataRecord } from "src/lib/dataframe/dataframe";
+import type { SuggestedNoteProperties } from "src/lib/helpers";
 import type { ProjectDefinition } from "src/settings/settings";
 import type { TRIGGERS } from "svelte-dnd-action";
 
@@ -16,7 +17,8 @@ export type OnRecordAdd = (
   column: string,
   name: string,
   templatePath: string,
-  project: ProjectDefinition
+  project: ProjectDefinition,
+  approved?: SuggestedNoteProperties,
 ) => void | Promise<unknown>;
 export type OnRecordDrop = (
   record: DataRecord,

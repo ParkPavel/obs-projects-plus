@@ -170,6 +170,18 @@ describe("the draft lifecycle — begin, stretch, release, move, edit, confirm",
     expect(ctl.getState().draft?.start.format("YYYY-MM-DD HH:mm")).toBe("2026-10-28 14:00");
     expect(ctl.getState().draft?.end.format("YYYY-MM-DD HH:mm")).toBe("2026-10-28 15:30");
   });
+
+  it("an explicit all-day selection clears timed template fields", async () => {
+    const ctl = createCalendarDraft();
+    ctl.begin(begin(mapping(), { templatePath: "Timed.md", prefill: { startTime: "09:00" } }));
+    ctl.setAllDay(true);
+    const draft = ctl.getState().draft!;
+    expect(draft.hasTime).toBe(false);
+    expect(draftRecord(draft, UNTITLED).values).not.toHaveProperty("startTime");
+    const save = jest.fn((_payload: DraftPayload) => Promise.resolve());
+    expect(await ctl.confirm(save, TODAY, UNTITLED)).toBe("saved");
+    expect(save.mock.calls[0]![0].values).toMatchObject({ startTime: null, endTime: null });
+  });
 });
 
 describe("cancel, refusals and one write at a time", () => {

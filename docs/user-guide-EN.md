@@ -2,7 +2,7 @@
 
 [Русский](user-guide.md) · [Documentation](README.md) · [Installation and first project](../README.md)
 
-This guide describes Projects Plus 3.7.2. Some labels may differ in older builds; check the installed plugin version in its settings.
+This guide describes Projects Plus 3.7.4. See the step-by-step guides for [scanning and reminders](release-3.7.4.md) and [project and settings transfer](development-3.7.3.md). Check the installed plugin version in its settings.
 
 ## Understanding your data
 

@@ -89,7 +89,10 @@ async function mutate(
   let lastError: unknown = null;
   while (attempt <= retry) {
     try {
-      await fileManager.processFrontMatter(file, fn);
+      await fileManager.processFrontMatter(file, (frontmatter) => {
+        opts?.validate?.(frontmatter);
+        fn(frontmatter);
+      });
       return;
     } catch (err) {
       lastError = err;

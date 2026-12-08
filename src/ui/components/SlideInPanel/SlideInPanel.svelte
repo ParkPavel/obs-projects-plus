@@ -50,11 +50,10 @@
     class="ppp-slide-in-backdrop"
     class:ppp-slide-in-backdrop--open={open}
     use:portalToOverlay
+    on:mousedown|preventDefault
     on:click={close}
-    on:keydown={(e) => e.key === "Enter" && close()}
-    role="button"
-    tabindex="-1"
-    aria-hidden={!open}
+    role="presentation"
+    aria-hidden="true"
   ></div>
 {/if}
 
@@ -67,10 +66,9 @@
   class:ppp-slide-in-panel--open={open}
   style:width
   use:portalToOverlay
-  use:focusTrap={{ active: open }}
+  use:focusTrap={{ active: open, inertWhenInactive: true }}
   role="dialog"
   aria-modal="true"
-  aria-hidden={!open}
   aria-label={title}
 >
   <header class="ppp-slide-in-header">

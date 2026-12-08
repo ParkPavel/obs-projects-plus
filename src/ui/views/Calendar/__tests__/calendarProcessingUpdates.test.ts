@@ -4,7 +4,6 @@ import ts from "typescript";
 import vm from "vm";
 import { DataFieldType, type DataFrame, type DataRecord } from "src/lib/dataframe/dataframe";
 import { mergeCalendarPreview, processCalendarData } from "../processor";
-import { isDraftId } from "../draft/calendarDraft";
 import type { CalendarConfig, ProcessedCalendarData } from "../types";
 
 // Run the production cache function and its declarations, not a second implementation.
@@ -22,9 +21,9 @@ function cache() {
     return processCalendarData(frame, cfg, color, writeFormat, startField);
   };
   const run = vm.runInNewContext(`${compiled}; ({ update: updateProcessedData, read: () => cachedProcessedData });`, {
-    processCalendarData: process, mergeCalendarPreview, isDraftId, fields, calendarLogger: { debug: () => undefined },
+    processCalendarData: process, mergeCalendarPreview, fields, calendarLogger: { debug: () => undefined },
   }, { timeout: 1000 }) as {
-    update: (field: string | undefined, cfg: CalendarConfig, records: DataRecord[], fields: DataFrame["fields"], version: number, draft: string, frame: DataFrame, color: (record: DataRecord) => string | null) => void;
+    update: (field: string | undefined, cfg: CalendarConfig, records: DataRecord[], fields: DataFrame["fields"], version: number, draft: DataRecord | null, color: (record: DataRecord) => string | null) => void;
     read: () => ProcessedCalendarData | null;
   };
   return { ...run, processedSizes };
@@ -35,26 +34,26 @@ const noColor = () => null;
 
 test("an immutable records update is processed even when the caller has no version counter", () => {
   const run = cache(), first = [record("first.md")], second = [record("second.md")], cfg = { startDateField: "date" };
-  run.update("date", cfg, first, fields, 0, "", { fields, records: first }, noColor);
-  run.update("date", cfg, second, fields, 0, "", { fields, records: second }, noColor);
+  run.update("date", cfg, first, fields, 0, null, noColor);
+  run.update("date", cfg, second, fields, 0, null, noColor);
   expect(run.read()?.processed.map(item => item.record.id)).toEqual(["second.md"]);
-  run.update("date", cfg, [], fields, 0, "", { fields, records: [] }, noColor);
+  run.update("date", cfg, [], fields, 0, null, noColor);
   expect(run.read()).toBeNull();
-  run.update("date", cfg, first, fields, 0, "", { fields, records: first }, noColor);
+  run.update("date", cfg, first, fields, 0, null, noColor);
   expect(run.read()?.processed.map(item => item.record.id)).toEqual(["first.md"]);
 });
 test("a changed color rule reprojects an unchanged frame", () => {
-  const run = cache(), records = [record("same.md")], frame = { fields, records }, cfg = { startDateField: "date" };
-  run.update("date", cfg, records, fields, 0, "", frame, () => "#ff0000");
+  const run = cache(), records = [record("same.md")], cfg = { startDateField: "date" };
+  run.update("date", cfg, records, fields, 0, null, () => "#ff0000");
   expect(run.read()?.processed[0]?.color).toBe("#ff0000");
-  run.update("date", cfg, records, fields, 0, "", frame, () => "#0000ff");
+  run.update("date", cfg, records, fields, 0, null, () => "#0000ff");
   expect(run.read()?.processed[0]?.color).toBe("#0000ff");
 });
 test("the inferred custom date field participates in processing and cache invalidation", () => {
-  const run = cache(), records = [{ id: "custom.md", values: { visit: "2026-11-04", alternate: "2026-11-05" } }], frame = { fields, records };
-  run.update("visit", {}, records, fields, 0, "", frame, noColor);
+  const run = cache(), records = [{ id: "custom.md", values: { visit: "2026-11-04", alternate: "2026-11-05" } }];
+  run.update("visit", {}, records, fields, 0, null, noColor);
   expect(run.read()?.processed[0]?.startDate?.format("YYYY-MM-DD")).toBe("2026-11-04");
-  run.update("alternate", {}, records, fields, 0, "", frame, noColor);
+  run.update("alternate", {}, records, fields, 0, null, noColor);
   expect(run.read()?.processed[0]?.startDate?.format("YYYY-MM-DD")).toBe("2026-11-05");
 });
 
@@ -68,19 +67,19 @@ test("draft revisions process only the transient record and preserve the cached 
   });
   const draft = makeDraft("2026-11-04");
 
-  run.update("date", cfg, records, fields, 0, "session.1", { fields, records: [...records, draft] }, noColor);
+  run.update("date", cfg, records, fields, 0, draft, noColor);
   expect(run.processedSizes).toEqual([1, 1]);
   expect(run.read()?.processed.map(item => item.record.id)).toEqual([records[0]!.id, draft.id]);
   expect(run.read()?.processed[1]?.lane).toBeGreaterThan(run.read()?.processed[0]?.lane ?? -1);
   expect(run.read()?.grouped["2026-11-04"]?.map(item => item.record.id)).toEqual([records[0]!.id, draft.id]);
 
   const movedDraft = makeDraft("2026-11-06");
-  run.update("date", cfg, records, fields, 0, "session.2", { fields, records: [...records, movedDraft] }, noColor);
+  run.update("date", cfg, records, fields, 0, movedDraft, noColor);
   expect(run.processedSizes).toEqual([1, 1, 1]);
   expect(run.read()?.grouped["2026-11-04"]?.map(item => item.record.id)).toEqual([records[0]!.id]);
   expect(run.read()?.grouped["2026-11-06"]?.map(item => item.record.id)).toEqual([movedDraft.id]);
 
-  run.update("date", cfg, records, fields, 0, "", { fields, records }, noColor);
+  run.update("date", cfg, records, fields, 0, null, noColor);
   expect(run.processedSizes).toEqual([1, 1, 1]);
   expect(run.read()?.processed.map(item => item.record.id)).toEqual([records[0]!.id]);
 });

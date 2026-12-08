@@ -1,3 +1,14 @@
+<script context="module" lang="ts">
+  const formatter = new Intl.DateTimeFormat("default", {
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    hour12: false,
+  });
+</script>
+
 <script lang="ts">
   import {
     DataFieldType,
@@ -11,12 +22,5 @@
 </script>
 
 {#if field.type === DataFieldType.Date && !field.repeated && value instanceof Date}
-  {Intl.DateTimeFormat("default", {
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "numeric",
-    hour12: false,
-  }).format(value)}
+  {formatter.format(value)}
 {/if}

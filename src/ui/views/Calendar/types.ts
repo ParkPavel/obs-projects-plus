@@ -10,6 +10,7 @@ export interface CalendarConfig {
   readonly endDateField?: string;    // default: "endDate"
   readonly startTimeField?: string;  // default: "startTime"
   readonly endTimeField?: string;    // default: "endTime"
+  readonly reminderLeadMinutes?: number | null;
   readonly eventColorField?: string; // default: "eventColor" (hex color for event bars)
   /**
    * w4-p07 (decision 24.10 #14): the length of an event created by a tap or

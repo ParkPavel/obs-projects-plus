@@ -66,7 +66,10 @@ describe("calendar creation opens an in-view draft, not a modal", () => {
     const confirm = fnBody(view, /async function confirmDraft\(/);
     expect(confirm).toMatch(/if \(dataReadOnly \|\| readonly\) return;/);
     expect(confirm).toMatch(/draftCtl\.confirm\(/);
-    expect(confirm.match(/api\.addRecord\(createDataRecord\(name, project, values\), fields, templatePath, undefined, defaults\)/g)).toHaveLength(1);
+    expect(confirm).toMatch(/record = createDataRecord\(name, project, values\)/);
+    const writes = [...confirm.matchAll(/await api\.addRecord\(record, fields, templatePath, undefined, defaults\)/g)];
+    expect(writes).toHaveLength(1);
+    expect(confirm.indexOf("await setDraftReminder")).toBeGreaterThan(writes[0]!.index!);
   });
 
   it("the form is mounted only for a draft, in the view's own layout", () => {
@@ -77,23 +80,21 @@ describe("calendar creation opens an in-view draft, not a modal", () => {
 
   it("the draft's color picker offers the same shared favorites as every other palette", () => {
     expect(view).not.toMatch(/getProjectPalette/);
-    expect(sheet).toMatch(/\{#if colorOpen && !state\.saving && \$isMobile\}\s*<div class="ppp-draft-sheet__palette"[^>]*>\s*<ColorPicker scrollable=\{false\} value=\{draft\.color \|\| "#808080"\} on:change/);
-    const desktop = sheet.match(/\{#if colorOpen && !state\.saving && !\$isMobile\}\s*(<FloatingPopup[\s\S]*?<\/FloatingPopup>)/)?.[1] ?? "";
-    expect(desktop).toMatch(/triggerEl=\{colorTrigger\}/);
-    expect(desktop).toMatch(/<ColorPicker scrollable=\{false\} value=\{draft\.color \|\| "#808080"\} on:change/);
+    expect(sheet).toMatch(/\{#if colorOpen && !state\.saving\}\s*<div class="ppp-draft-sheet__palette"[^>]*>\s*<ColorPicker scrollable=\{false\} value=\{draft\.color \|\| "#808080"\} on:change/);
+    expect(sheet).not.toMatch(/<FloatingPopup/);
   });
 });
 
 describe("the calendar draws the draft beside the notes", () => {
-  it("the processed frame is the frame plus the draft, never the draft alone", () => {
-    expect(view).toMatch(/displayFrame = shownDraft \? \{ \.\.\.frame, records: \[\.\.\.frame\.records, shownDraft\] \} : frame/);
-    expect(view).toMatch(/updateProcessedData\(processedStartField, colorConfig, records, fields, dataVersion, draftKey, displayFrame,/);
+  it("passes the source and the transient draft separately to the calendar processor", () => {
+    expect(view).toMatch(/updateProcessedData\(processedStartField, colorConfig, records, fields, dataVersion, shownDraft,/);
   });
 
   it("draft revisions reuse source processing and only process the transient record", () => {
     const body = fnBody(view, /function updateProcessedData\(/);
     expect(body).toMatch(/const versionKey = String\(dv\);/);
-    expect(body).toMatch(/fr\.records\.find\(\(record\) => isDraftId\(record\.id\)\)/);
+    expect(body).toMatch(/processCalendarData\(\{ fields: frameFields, records: recs \}/);
+    expect(body).toMatch(/processCalendarData\(\{ fields: frameFields, records: \[previewRecord\] \}/);
     expect(body).toMatch(/mergeCalendarPreview/);
     expect(body).toMatch(/versionKey !== lastProcessedKey/);
     expect(hasIdentifier(view, "lastProcessedVersion")).toBe(false);

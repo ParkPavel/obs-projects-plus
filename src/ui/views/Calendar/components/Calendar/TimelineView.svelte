@@ -606,7 +606,7 @@
             on:click={(event) => handleDayTap(day, event)}
           >
             <div class="projects-calendar-day-name">
-              {day.format('ddd')}
+              {day.locale(($i18n.language || "en").toLowerCase()).format("ddd")}
             </div>
             <div class="projects-calendar-day-date">
               {day.format('D')}
@@ -620,7 +620,7 @@
             data-date={day.format('YYYY-MM-DD')}
           >
             <div class="projects-calendar-day-name">
-              {day.format('ddd')}
+              {day.locale(($i18n.language || "en").toLowerCase()).format("ddd")}
             </div>
             <div class="projects-calendar-day-date">
               {day.format('D')}

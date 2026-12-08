@@ -1,51 +1,50 @@
 <script lang="ts">
-  /** F2.3 inline record creation at the table body's end. */
-  import { createEventDispatcher, onDestroy, tick } from "svelte";
+  import { createEventDispatcher, onDestroy } from "svelte";
   import { i18n } from "src/lib/stores/i18n";
-  import TextField from "src/ui/components/fields/TextField.svelte";
+  import TableNewRowField from "./TableNewRowField.svelte";
+  import NoteSuggestions from "src/ui/components/NoteSuggestions.svelte";
+  import type { SuggestedNoteProperties } from "src/lib/helpers";
   import { createTableNewRowDraft } from "./tableNewRowDraft";
-  import { onCellRetry } from "./tableEditing";
 
   /** Counter catches header signals raised before this lazy row is mounted. */
   export let openSignal = 0;
   export let contextKey = "";
-  export let save: ((name: string) => void | Promise<void>) | undefined = undefined;
+  export let save: ((name: string, approved?: SuggestedNoteProperties) => void | Promise<void>) | undefined = undefined;
+  export let suggestions: SuggestedNoteProperties = {};
 
   const dispatch = createEventDispatcher<{ create: string }>();
-
-  let input: TextField | undefined;
+  let input: TableNewRowField | undefined;
   let seenOpenSignal = 0;
-  let focused = 0, alive = true;
+  let excluded: string[] = [];
   const draft = createTableNewRowDraft(
-    name => { if (save) return save(name); dispatch("create", name); },
+    name => {
+      if (save) return entries.length ? save(name, Object.fromEntries(entries.filter(([key]) => !excluded.includes(key)))) : save(name);
+      dispatch("create", name);
+    },
     error => $i18n.t("modals.note.create.save-error", { message: error instanceof Error ? error.message : String(error) }),
   );
-  onDestroy(() => { alive = false; draft.destroy(); });
+  onDestroy(() => draft.destroy());
   $: draft.context(contextKey);
-  const retry = onCellRetry(() => input?.retryCommit());
-  $: retry($draft.retry);
-
+  $: entries = Object.entries(suggestions);
+  $: resetSuggestions($draft.generation);
+  function resetSuggestions(_generation: number): void { excluded = []; }
   $: if (openSignal > seenOpenSignal) {
     seenOpenSignal = openSignal;
     draft.open();
   }
-  async function focus(version: number) {
-    await tick();
-    if (alive && $draft.active && $draft.focus === version) input?.focus();
-  }
-  $: if ($draft.focus !== focused) { focused = $draft.focus; void focus(focused); }
 </script>
-
 <div class="ppp-t2-newrow">
   {#if $draft.active}
-    {#key $draft.generation}<TextField
-      bind:this={input} value={$draft.name} readOnly={$draft.saving} error={!!$draft.error} commitUnchanged
-      inputClass="ppp-t2-newrow-input"
-      placeholder={$i18n.t("views.dashboard.table-v2.new-name", { defaultValue: "Note name…" })}
-      ariaLabel={$i18n.t("views.dashboard.table-v2.new-name", { defaultValue: "Note name…" })}
-      on:input={(event) => draft.input(event.detail)} on:cancel={draft.cancel}
-      on:commit={(event) => { void draft.commit(event.detail.reason === "enter"); }}
-    />{/key}
+    <TableNewRowField bind:this={input} {draft} confirmOnBlur={!entries.length} />
+    {#if entries.length}
+      <NoteSuggestions {entries} {excluded} disabled={$draft.saving}
+        toggle={(key, included) => { excluded = included ? excluded.filter(name => name !== key) : [...excluded, key]; }} />
+      <div class="ppp-t2-newrow-actions">
+        <button type="button" disabled={$draft.saving} on:click={draft.cancel}>{$i18n.t("common.cancel")}</button>
+        <button type="button" class="mod-cta" disabled={$draft.saving || !$draft.name.trim()}
+          on:click={() => { if (!input?.isComposing()) void draft.commit(false); }}>{$i18n.t("modals.note.create.create")}</button>
+      </div>
+    {/if}
     {#if $draft.error}<span role="alert">{$draft.error}</span>{/if}
   {:else}
     <button class="ppp-t2-newrow-btn" disabled={$draft.saving} on:click={draft.open}>
@@ -83,4 +82,5 @@
     font-size: var(--font-ui-small);
   }
   .ppp-t2-newrow > span[role="alert"] { color: var(--text-error); font-size: var(--font-ui-smaller); overflow-wrap: anywhere; }
+  .ppp-t2-newrow-actions { display: flex; flex-wrap: wrap; gap: 0.5em; }
 </style>

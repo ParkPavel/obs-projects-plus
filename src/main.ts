@@ -23,6 +23,9 @@ import { watchViewport } from "src/lib/stores/ui";
 import { settings } from "src/lib/stores/settings";
 import { refreshPendingImportIsolation, samePendingImport } from "src/lib/projectFiles/pendingImportIsolation";
 import { CreateNoteModal } from "src/ui/modals/createNoteModal";
+import { closeNoteScanner, openNoteScanner } from "src/ui/noteScanner/noteScannerModal";
+import { receiptSectionForNote } from "src/ui/noteScanner/receiptSection";
+import { installReminders, openNoteReminder, openReminders } from "src/ui/reminders/reminders";
 import { CreateProjectModal } from "src/ui/modals/createProjectModal";
 import { createDemoWithNotices } from "src/ui/app/onboarding/demoRun";
 import { startupReport } from "src/lib/startup/startupReport";
@@ -297,6 +300,9 @@ export default class ProjectsPlusPlugin extends Plugin {
               });
           });
         } else if (file instanceof TFile && file.extension === "md") {
+          this.addNoteScannerItem(menu, file);
+          menu.addItem(item => item.setTitle(t("reminders.edit")).setIcon("bell")
+            .onClick(() => openNoteReminder(this.app, file)));
           menu.addItem((item) => {
             item
               .setTitle(t("menus.file.open-in-visualizer.title"))
@@ -316,6 +322,9 @@ export default class ProjectsPlusPlugin extends Plugin {
         }
       })
     );
+    this.registerEvent(this.app.workspace.on("editor-menu", (menu, _editor, view) => {
+      if (view.file?.extension === "md") this.addNoteScannerItem(menu, view.file);
+    }));
 
     // Command to show the Projects view.
     this.addCommand({
@@ -360,9 +369,15 @@ export default class ProjectsPlusPlugin extends Plugin {
             new CreateNoteModal(
               this.app,
               project,
-              (name, templatePath, project) => {
+              (name, templatePath, project, scan) => {
                 const record = createDataRecord(name, project);
-                return get(api).createNote(record, [], templatePath);
+                const section = scan?.section;
+                return get(api).createNote(record, [], templatePath, undefined, scan?.fields, undefined,
+                  section ? content => {
+                    const updated = receiptSectionForNote(content, section);
+                    if (updated === undefined) throw new Error(t("note-scanner.receipt-target-mismatch"));
+                    return updated;
+                  } : undefined);
               },
               // The general command is the one place a project is picked.
               { chooseProject: true }
@@ -374,6 +389,22 @@ export default class ProjectsPlusPlugin extends Plugin {
 
         return false;
       },
+    });
+
+    this.addCommand({
+      id: "fill-note-with-scanner",
+      name: t("note-scanner.title"),
+      checkCallback: checking => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file || file.extension !== "md") return false;
+        if (!checking) openNoteScanner(this.app, { file, isWritable: () => true });
+        return true;
+      },
+    });
+    this.addCommand({
+      id: "projects-reminders",
+      name: t("reminders.centre"),
+      callback: () => this.openReminderCentre(),
     });
 
     // ── Stage A.10 — Database schema commands ─────────────────
@@ -466,6 +497,7 @@ export default class ProjectsPlusPlugin extends Plugin {
     // Initialize Svelte stores so that Svelte components can access the App and
     // Plugin objects.
     app.set(this.app);
+    installReminders(this);
     this.register(watchViewport());
     plugin.set(this);
 
@@ -614,7 +646,8 @@ export default class ProjectsPlusPlugin extends Plugin {
       },
     );
     this.propertiesManager = propertiesManager;
-    this.app.workspace.onLayoutReady(() => propertiesManager.start());
+    propertiesManager.start();
+    this.app.workspace.onLayoutReady(() => propertiesManager.schedule());
     // Reading mode re-renders sections; re-place the block after it does.
     this.registerMarkdownPostProcessor(() => propertiesManager.schedule());
     startupReport.mark("onload end");
@@ -633,6 +666,7 @@ export default class ProjectsPlusPlugin extends Plugin {
    * you've allocated in the onload method.
    */
   onunload(): void {
+    closeNoteScanner(this.app);
     if (this.unsubscribeSettings) {
       this.unsubscribeSettings();
     }
@@ -677,6 +711,15 @@ export default class ProjectsPlusPlugin extends Plugin {
     if (this.fileSystemWatcher) {
       delete this.fileSystemWatcher;
     }
+  }
+
+  private addNoteScannerItem(menu: import("obsidian").Menu, file: TFile) {
+    menu.addItem(item => item.setTitle(get(i18n).t("note-scanner.title")).setIcon("scan-line")
+      .onClick(() => openNoteScanner(this.app, { file, isWritable: () => true })));
+  }
+
+  openReminderCentre(): void {
+    openReminders(this.app);
   }
 
   /**

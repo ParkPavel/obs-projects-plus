@@ -1,6 +1,6 @@
 {
   "name": "obs-projects-plus",
-  "version": "3.7.3",
+  "version": "3.7.4",
   "description": "Turn your notes into projects with dashboards, tables, boards, calendars and galleries built from note properties, relations, rollups and formulas.",
   "main": "main.js",
   "scripts": {
@@ -85,5 +85,8 @@
     "typescript-eslint": "^8.55.0",
     "uuid": "11.1.1",
     "yaml": "2.8.3"
+  },
+  "dependencies": {
+    "@zxing/library": "0.21.3"
   }
 }

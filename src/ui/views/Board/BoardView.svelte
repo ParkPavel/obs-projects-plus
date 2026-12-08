@@ -44,7 +44,7 @@
   } from "src/ui/components/SharedCard/cardFrames";
   import { settings } from "src/lib/stores/settings";
   import type { FilterCondition } from "src/settings/settings";
-  import { getFilterValuesFromConditions } from "src/lib/helpers";
+  import { suggestNoteProperties, writableNoteSuggestions } from "src/lib/helpers";
   import { creationContextKey } from "src/ui/utils/creationContext";
 
   export let project: ProjectDefinition;
@@ -255,14 +255,14 @@
 
   const handleRecordAdd =
     (field: DataField | undefined): OnRecordAdd =>
-    (column, name, templatePath, noteProject) => {
+    (column, name, templatePath, noteProject, approved) => {
       if (readonly || dataReadOnly) return;
-      const filterValues = getFilterValuesFromConditions(filterConditions, field?.name);
+      const filterValues = suggestNoteProperties(filterConditions, fields, noteProject, field?.name);
       return api.addRecord(
         createDataRecord(
           name,
           noteProject,
-          {
+          approved ?? {
             ...filterValues,
             ...(field
               ? {
@@ -538,6 +538,8 @@
     onRecordEdit={handleRecordEdit}
     onRecordCheck={handleRecordCheck(checkField)}
     onRecordAdd={handleRecordAdd(groupByField)}
+    boardSuggestions={suggestNoteProperties(filterConditions, fields, project, groupByField?.name)}
+    suggestionGroup={groupByField && Object.hasOwn(writableNoteSuggestions({ [groupByField.name]: "" }, fields), groupByField.name) ? groupByField.name : undefined}
     onRecordUpdate={handleRecordUpdate(groupByField)}
     onColumnAdd={handleColumnAdd(groupByField)}
     onColumnDelete={handleColumnDelete(groupByField)}

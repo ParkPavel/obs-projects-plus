@@ -24,6 +24,8 @@
   import type { CalendarConfig } from "src/ui/views/Calendar/types";
   import { resolveCalendarColorField } from "src/ui/views/Calendar/colorField";
   import { CREATION_DURATIONS, DEFAULT_CREATION_DURATION, creationDurationOf } from "src/ui/views/Calendar/creationRange";
+  import { reminderLeadTimes, validReminderMinutes } from "src/lib/reminders/eventTime";
+  import { toNumber } from "src/lib/engine/numeric";
   import {
     normalizeCardFrames,
     normalizeHeightRem,
@@ -69,6 +71,8 @@
   $: endDateField = (view?.config?.["endDateField"] as string) ?? "";
   $: startTimeField = (view?.config?.["startTimeField"] as string) ?? "";
   $: endTimeField = (view?.config?.["endTimeField"] as string) ?? "";
+  $: calendarReminderValue = view?.config?.["reminderLeadMinutes"];
+  $: leadTimes = validReminderMinutes(calendarReminderValue) ? [...new Set([...reminderLeadTimes, calendarReminderValue])].sort((a, b) => a - b) : reminderLeadTimes;
   $: checkField = (view?.config?.["checkField"] as string) ?? "";
   $: statusField = (view?.config?.["statusField"] as string) ?? "";
 
@@ -303,6 +307,18 @@
           <span>{$i18n.t('settings-menu.view-config.calendar.show-agenda')}</span>
         </label>
         
+        <label>
+          {$i18n.t("reminders.calendar-default")}
+          <select value={validReminderMinutes(calendarReminderValue) ? String(calendarReminderValue) : ""}
+            on:change={(event) => emitUpdate({ reminderLeadMinutes: toNumber(event.currentTarget.value) })}>
+            <option value="">{$i18n.t("reminders.calendar-off")}</option>
+            {#each leadTimes as minutes}
+              <option value={String(minutes)}>{minutes === 0 ? $i18n.t("reminders.calendar-at-start") : $i18n.t("reminders.calendar-lead", { minutes })}</option>
+            {/each}
+          </select>
+          <span class="hint">{$i18n.t("reminders.calendar-default-hint")}</span>
+        </label>
+
         <!-- Field Mapping Section -->
         <SettingsSection title={$i18n.t('settings-menu.view-config.calendar.field-mapping.title')}>
           <span class="hint" style="margin-bottom: 0.5rem; display: block;">{$i18n.t('settings-menu.view-config.calendar.field-mapping.hint')}</span>

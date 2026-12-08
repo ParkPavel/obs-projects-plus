@@ -13,6 +13,9 @@
    * cancels. A refusal is shown here and every value stays for another try.
    */
   import dayjs from "dayjs";
+  import type { App } from "obsidian";
+  import type { DataField } from "src/lib/dataframe/dataframe";
+  import type { DateFormatConfig } from "src/settings/v3/settings";
   import { onDestroy, onMount } from "svelte";
   import { Icon } from "obsidian-svelte";
   import { i18n } from "src/lib/stores/i18n";
@@ -20,11 +23,13 @@
   import ComboField from "src/ui/components/fields/ComboField.svelte";
   import type { ComboOption } from "src/ui/components/fields/comboOptions";
   import ColorPicker from "src/ui/components/ColorPicker/ColorPicker.svelte";
-  import FloatingPopup from "src/ui/components/FloatingPopup/FloatingPopup.svelte";
-  import { isMobile } from "src/lib/stores/ui";
   import DateField from "src/ui/components/fields/DateField.svelte";
   import { isImeKey, recordImeCompositionEnd } from "src/ui/components/fields/draftController";
-  import { conflictingDraftFields, draftNeedsSeparateEnd, hasComputedDraftTime, draftFileName, type CalendarDraft, type CalendarDraftController } from "./calendarDraft";
+  import { eventStart, reminderLeadTimes, validReminderMinutes } from "src/lib/reminders/eventTime";
+  import { toNumber } from "src/lib/engine/numeric";
+  import CalendarDraftProperties from "./CalendarDraftProperties.svelte";
+  import NoteSuggestions from "src/ui/components/NoteSuggestions.svelte";
+  import { conflictingDraftFields, draftNeedsSeparateEnd, hasComputedDraftTime, draftFileName, draftPayload, suggestedDraftFields, type CalendarDraft, type CalendarDraftController } from "./calendarDraft";
 
   export let controller: CalendarDraftController;
   export let templates: readonly string[] = [];
@@ -38,10 +43,16 @@
   /** Where focus goes when the form closes with focus inside it. */
   export let returnFocus: HTMLElement | null = null;
   export let onConfirm: () => void;
+  export let reminderLeadMinutes: number | null | undefined = undefined;
+  export let reminderTimezone = "local";
+  export let host: App | undefined = undefined;
+  export let fields: readonly DataField[] = [];
+  export let dateFormat: DateFormatConfig | undefined = undefined;
 
   const uid = `ppp-draft-sheet-${++instances}`;
   let rootEl: HTMLElement | null = null;
   let nameField: TextField | null = null;
+  let customFields: CalendarDraftProperties | null = null;
   let startField: DateField | null = null, endField: DateField | null = null;
   let composing = false, alive = true;
   // The text in the name and icon fields; the draft takes it on commit, and ✓
@@ -49,8 +60,7 @@
   let typedName = "";
   let typedIcon = "";
   let typedStatus = "";
-  let colorOpen = $isMobile;
-  let colorTrigger: HTMLButtonElement;
+  let colorOpen = false;
   let sheetSize: number | null = null;
   let resizePointer: { id: number; startY: number; startSize: number; parentHeight: number } | null = null;
   let seeded = -1;
@@ -62,7 +72,7 @@
     if (!d || d.session === seeded) return;
     seeded = d.session;
     composing = false;
-    colorOpen = $isMobile;
+    colorOpen = false;
     typedName = d.name;
     typedIcon = d.icon;
     typedStatus = d.status;
@@ -77,6 +87,19 @@
     : readonlyTime ? $i18n.t("views.calendar.draft.computed-time") : "";
   $: problem = mappingProblem || (draft ? nameProblem(draftFileName({ ...draft, name: typedName }, untitled)) : "");
   $: computed = draft ? computedOf(draft) : [];
+  $: suggestions = draft ? suggestedDraftFields(draft) : [];
+  function reminderLabel(minutes: number): string {
+    return minutes === 0 ? $i18n.t("reminders.calendar-at-start") : $i18n.t("reminders.calendar-lead", { minutes });
+  }
+  $: canChooseReminder = !!draft && draft.hasTime && draft.mapping.start !== "name" && !readonlyTime;
+  $: reminderAt = draft && canChooseReminder ? previewReminder(draft, reminderLeadMinutes, reminderTimezone, dateFormat?.writeFormat) : undefined;
+  function previewReminder(d: CalendarDraft, lead: number | null | undefined, timezone: string, writeFormat?: string): number | undefined {
+    const minutes = d.reminder === "view" ? lead : d.reminder;
+    if (!validReminderMinutes(minutes)) return;
+    const values = draftPayload(d, d.start, "").values;
+    const start = eventStart({ dateField: d.mapping.start, timeField: d.mapping.startTime, timezone, ...(writeFormat && { writeFormat }) }, values);
+    return start === undefined ? undefined : start - minutes * 60_000;
+  }
   $: writable = (name: string | undefined) => !!name && !computed.includes(name);
   $: inheritedDone = !!draft?.templatePath && !!draft.mapping.check
     && draft.prefill[draft.mapping.check] === undefined && !draft.edited.includes("done");
@@ -108,6 +131,7 @@
 
   function confirm(): void {
     if (!alive || composing || !draft || state.saving || problem) return;
+    if (customFields && !customFields.canSubmit()) return;
     const startValid = startField?.commitDraft(), endValid = endField?.commitDraft();
     if (!startValid || !endValid) return;
     controller.edit({
@@ -304,6 +328,11 @@
         </div>
       {/if}
 
+      <label class="ppp-draft-sheet__field ppp-draft-sheet__field--wide ppp-draft-sheet__check">
+        <input type="checkbox" checked={!draft.hasTime} disabled={state.saving || readonlyTime}
+          on:change={(event) => controller.setAllDay(event.currentTarget.checked)} />
+        <span>{$i18n.t("views.calendar.all-day")}</span>
+      </label>
       <div class="ppp-draft-sheet__field">
         <span class="ppp-draft-sheet__caption">{$i18n.t("views.calendar.draft.start")}</span>
         <DateField
@@ -330,6 +359,37 @@
         />
       </div>
 
+      {#if canChooseReminder}
+        <label class="ppp-draft-sheet__field ppp-draft-sheet__field--wide">
+          <span class="ppp-draft-sheet__caption">{$i18n.t("reminders.calendar-default")}</span>
+          <select value={String(draft.reminder)} disabled={state.saving} on:change={(event) => {
+            const value = event.currentTarget.value;
+            const lead = toNumber(value);
+            if (value === "view" || value === "off") controller.edit({ reminder: value });
+            else if (validReminderMinutes(lead)) controller.edit({ reminder: lead });
+          }}>
+            <option value="view">
+              {$i18n.t("reminders.calendar-use-rule")} · {canChooseReminder && validReminderMinutes(reminderLeadMinutes)
+                ? reminderLabel(reminderLeadMinutes) : $i18n.t("reminders.calendar-off")}
+            </option>
+            <option value="off">{$i18n.t("reminders.calendar-off")}</option>
+            {#each reminderLeadTimes as minutes}
+              <option value={String(minutes)} disabled={!canChooseReminder}>{reminderLabel(minutes)}</option>
+            {/each}
+          </select>
+          {#if reminderAt !== undefined}
+            <span class="ppp-draft-sheet__caption">
+              {reminderAt <= Date.now() ? $i18n.t("reminders.draft-reminder-past") :
+                $i18n.t("reminders.draft-reminder-preview", { when: new Date(reminderAt).toLocaleString() })}
+            </span>
+          {/if}
+        </label>
+      {/if}
+
+    </div>
+    <details class="ppp-draft-sheet__details">
+      <summary>{$i18n.t("views.calendar.draft.event-options")}</summary>
+      <div class="ppp-draft-sheet__fields">
       {#if writable(draft.mapping.status)}
         <div class="ppp-draft-sheet__field ppp-draft-sheet__field--clearable">
           <label class="ppp-draft-sheet__caption" for="{uid}-status">{$i18n.t("views.calendar.draft.status")}</label>
@@ -389,7 +449,6 @@
           <span class="ppp-draft-sheet__caption">{$i18n.t("views.calendar.draft.color")}</span>
           <span class="ppp-draft-sheet__color">
             <button type="button" class="ppp-draft-sheet__button ppp-draft-sheet__color-button"
-              bind:this={colorTrigger}
               aria-label={$i18n.t("views.calendar.draft.color")}
               aria-expanded={colorOpen}
               disabled={state.saving}
@@ -410,19 +469,19 @@
               </button>
           </span>
         </div>
-        {#if colorOpen && !state.saving && $isMobile}
+        {#if colorOpen && !state.saving}
           <div class="ppp-draft-sheet__palette">
             <ColorPicker scrollable={false} value={draft.color || "#808080"} on:change={(e) => controller.edit({ color: e.detail })} />
           </div>
         {/if}
-        {#if colorOpen && !state.saving && !$isMobile}
-          <FloatingPopup open triggerEl={colorTrigger} ariaLabel={$i18n.t("views.calendar.draft.color")} width="24em" on:close={() => (colorOpen = false)}>
-            <ColorPicker scrollable={false} value={draft.color || "#808080"} on:change={(e) => controller.edit({ color: e.detail })} />
-          </FloatingPopup>
-        {/if}
       {/if}
     </div>
 
+    <NoteSuggestions entries={suggestions} excluded={draft.skippedPrefill} disabled={state.saving} toggle={controller.toggleSuggestedField} />
+    {#if host}
+      <CalendarDraftProperties bind:this={customFields} {host} {controller} {fields} {dateFormat} />
+    {/if}
+    </details>
     {#if draft.templatePath}
       <p class="ppp-draft-sheet__hint">{$i18n.t("views.calendar.draft.template-hint")}</p>
     {/if}
@@ -541,6 +600,13 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr));
     gap: 0.5em 0.75em;
   }
+  .ppp-draft-sheet__details > summary {
+    cursor: pointer;
+    padding-block: 0.5em;
+    color: var(--text-normal);
+    min-block-size: var(--ppp-touch-target-min);
+    align-content: center;
+  }
   .ppp-draft-sheet__field {
     display: flex;
     flex-direction: column;
@@ -607,10 +673,19 @@
     border-radius: var(--radius-m);
     background: var(--background-secondary);
   }
-  .ppp-draft-sheet__label { display: none; }
+  .ppp-draft-sheet__label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ppp-draft-sheet__confirm {
+    max-inline-size: 56%;
+    gap: 0.375em;
+    padding-inline: 0.625em;
+  }
   .ppp-draft-sheet--palette { max-block-size: 78%; }
   @container (min-width: 48em) {
-    .ppp-draft-sheet__label { display: inline; }
     .ppp-draft-sheet__confirm { gap: 0.5em; padding-inline: 1em; }
     .ppp-draft-sheet__palette { max-inline-size: 40em; }
   }

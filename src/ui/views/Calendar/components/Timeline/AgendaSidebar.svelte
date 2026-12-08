@@ -13,6 +13,7 @@
 -->
 <script lang="ts">
   import { loadAppLocal, saveAppLocal } from "src/lib/appStorage";
+  import { compactAgenda, compactAgendaTarget } from "src/lib/reminders/compactAgenda";
   import dayjs from 'dayjs';
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
   import { dragHandleZone, SHADOW_PLACEHOLDER_ITEM_ID } from 'svelte-dnd-action';
@@ -31,6 +32,7 @@
   import AgendaListName from '../../agenda/AgendaListName.svelte';
   import { newAgendaList } from '../../agenda/newAgendaList';
   import AgendaListEditor from '../../agenda/AgendaListEditor.svelte';
+  import AgendaReminderButton from "../../agenda/AgendaReminderButton.svelte";
   import { applyDragFeedback } from '../../agenda/TouchDndCoordinator';
   import { pauseGestures, resumeGestures } from '../../gestures/GestureCoordinator';
   import { fitAgendaOverlay } from '../../agenda/fitAgendaOverlay';
@@ -47,10 +49,12 @@
   export let endDateField: string | undefined = undefined;
   export let dateMapping: CalendarDateMapping | undefined = undefined;
   export let timeField: string | undefined = undefined;
+  export let endTimeField: string | undefined = undefined;
   export let colorField: string | undefined = undefined;
   export let checkField: string | undefined = undefined;
   export let timezone: string = 'local';
   export let onRecordClick: ((id: string, event?: MouseEvent) => void) | undefined = undefined;
+  export let onRecordReminder: ((id: string) => void) | undefined = undefined;
   export let onCreateRecord: ((date: dayjs.Dayjs) => void) | undefined = undefined;
   export let visible: boolean = true;  // New: controls visibility on mobile
   export let collapsed: boolean = false;  // Desktop: collapsed sidebar
@@ -111,6 +115,7 @@
     color: string | undefined;
     category: AgendaCategory;
     date: dayjs.Dayjs | null;
+    day: string | undefined;
     dateStr: string | undefined;
     isMultiDay: boolean;
     isAllDay: boolean;
@@ -268,6 +273,7 @@
   interface AgendaFields {
     dates: CalendarDateMapping;
     preferredDate: string | undefined;
+    endTime: string | undefined;
     title: string | undefined;
     time: string | undefined;
     color: string | undefined;
@@ -348,8 +354,8 @@
       let timeDisplay = allDayTime;
       let isAllDay = true;
       
-      if (mapping.time) {
-        const extracted = extractTimeWithPriority(record, mapping.time);
+      if (date) {
+        const extracted = extractTimeWithPriority(record, (!startDate && mapping.endTime) || mapping.time);
         if (extracted) {
           const parts = extracted.split(':').map(Number);
           const h = parts[0];
@@ -387,6 +393,7 @@
         color,
         category,
         date,
+        day: date?.format('YYYY-MM-DD'),
         dateStr,
         isMultiDay: !!(endDate && date && !date.isSame(endDate, 'day')),
         isAllDay,
@@ -413,7 +420,7 @@
   
   $: agendaDates = dateMapping ?? { startDateField: dateField, endDateField, timezone };
   $: agenda = buildAgenda(records, selectedDate, project.dateFormat?.writeFormat,
-    { dates: agendaDates, preferredDate: dateField, title: titleField, time: timeField, color: colorField, check: checkField }, labels.allDayTime);
+    { dates: agendaDates, preferredDate: dateField, title: titleField, time: timeField, endTime: endTimeField, color: colorField, check: checkField }, labels.allDayTime);
   // Custom lists are local views of the selected day, not independent vault
   // queries. Reuse the calendar's parsing/timezone and multi-day classification
   // before the list applies its own conditions (date AND list conditions).
@@ -426,6 +433,7 @@
     acc[cat] = agenda.filter(e => e.category === cat);
     return acc;
   }, {} as Record<AgendaCategory, AgendaEvent[]>);
+  $: agendaSnapshot = compactAgenda(project.id, selectedDate.format('YYYY-MM-DD'), grouped, Date.now());
   
   // Show ALL categories - empty ones displayed as collapsed
   $: activeCategories = CATEGORY_ORDER;
@@ -757,6 +765,29 @@
   
   {#if !collapsed}
     <div class="content">
+      <details class="compact-agenda">
+        <summary>{$i18n.t("reminders.compact-agenda")}</summary>
+        {#each agendaSnapshot.entries as entry (entry.id)}
+          <div class="agenda-event-row compact-event">
+            <button class="event" type="button" on:click={(event) => {
+              const id = compactAgendaTarget(agendaSnapshot, project.id, entry);
+              if (id) handleClick(event, id);
+            }}>
+              {#if entry.dateStr}<span class="ev-date">{entry.dateStr}</span>{/if}
+              <span class="ev-time">{entry.time}</span>
+              <span class="ev-title">{entry.title}</span>
+            </button>
+            {#if onRecordReminder}
+              <AgendaReminderButton onActivate={() => {
+                const id = compactAgendaTarget(agendaSnapshot, project.id, entry);
+                if (id) onRecordReminder?.(id);
+              }} />
+            {/if}
+          </div>
+        {:else}
+          <p>{labels.empty}</p>
+        {/each}
+      </details>
       {#if agendaMode === 'custom'}
         <!-- CUSTOM MODE -->
         <button class="custom-add-btn" on:click={handleAddList}>
@@ -786,6 +817,7 @@
                   records={customRecords}
                   {titleField}
                   {onRecordClick}
+                  {onRecordReminder}
                   {selectedDate}
                   isFirst={dndLists.indexOf(list) === 0}
                   isLast={dndLists.indexOf(list) === dndLists.length - 1}
@@ -878,7 +910,7 @@
               {#if !isCollapsed && events.length > 0}
                 <ul class="events">
                   {#each events as ev (ev.id)}
-                    <li>
+                    <li class="agenda-event-row">
                       <button 
                         class="event" 
                         style:--color={ev.color || 'var(--text-accent)'}
@@ -895,6 +927,7 @@
                           <span class="ev-span">{ev.spanInfo}</span>
                         {/if}
                       </button>
+                      {#if onRecordReminder}<AgendaReminderButton onActivate={() => onRecordReminder?.(ev.id)} />{/if}
                     </li>
                   {/each}
                 </ul>
@@ -910,6 +943,24 @@
 </aside>
 
 <style>
+  .compact-agenda {
+    padding: 0.4em 0.6em;
+    border-block-end: var(--ppp-border-width) solid var(--background-modifier-border);
+  }
+  .compact-agenda > summary {
+    cursor: pointer;
+    padding-block: 0.35em;
+  }
+  .compact-event {
+    inline-size: 100%;
+    margin-block-start: 0.2em;
+  }
+  .agenda-event-row {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+  }
+  .agenda-event-row > .event { flex: 1; min-inline-size: 0; }
   /* Set on the body while the sidebar is resized (catalogue audit C6). */
   :global(.obsidian-projects-agenda-overlay) {
     position: fixed;

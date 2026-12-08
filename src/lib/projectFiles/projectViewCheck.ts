@@ -1,6 +1,7 @@
 import type { ProjectCoreIssue } from "./projectCoreCheck";
 import { BOARD_THUMBNAIL_LAYOUTS } from "src/ui/views/Board/types";
 import { GALLERY_LAYOUTS, GALLERY_ASPECT_RATIOS, GALLERY_FIT_STYLES, GALLERY_CARD_PREVIEWS } from "src/ui/views/Gallery/galleryOptions";
+import { validReminderMinutes } from "src/lib/reminders/eventTime";
 
 type Location = readonly (string | number)[];
 type ObjectValue = Record<string, unknown>;
@@ -59,10 +60,12 @@ export function inspectStandaloneViewConfig(kind: string, value: unknown, at: Lo
     enums(cfg, "fitStyle", GALLERY_FIT_STYLES); enums(cfg, "cardPreview", GALLERY_CARD_PREVIEWS);
     frames(cfg);
   } else {
-    const cfg = object(value, at, ["interval", "displayMode", "startDateField", "endDateField", "startTimeField", "endTimeField", "eventColorField", "creationDuration", "startHour", "endHour", "dateField", "checkField", "statusField", "iconField", "centerOn", "agendaOpen", "localAgenda", "timezone", "timeFormat"]);
+    const cfg = object(value, at, ["interval", "displayMode", "startDateField", "endDateField", "startTimeField", "endTimeField", "reminderLeadMinutes", "eventColorField", "creationDuration", "startHour", "endHour", "dateField", "checkField", "statusField", "iconField", "centerOn", "agendaOpen", "localAgenda", "timezone", "timeFormat"]);
     if (!cfg) return true;
     strings(cfg, ["startDateField", "endDateField", "startTimeField", "endTimeField", "eventColorField", "dateField", "checkField", "statusField", "iconField", "timezone", "timeFormat"]);
     if (cfg['centerOn'] !== null) optional(cfg, "centerOn", at, "string");
+    const lead = cfg["reminderLeadMinutes"];
+    if (lead !== undefined && lead !== null && !validReminderMinutes(lead)) issue([...at, "reminderLeadMinutes"], "invalid-type");
     numbers(cfg, ["creationDuration", "startHour", "endHour"]); booleans(cfg, ["agendaOpen"]);
     enums(cfg, "interval", ["year", "month", "2weeks", "week", "day"]); enums(cfg, "displayMode", ["headers", "bars"]);
     // localAgenda is visited by the outer typed Agenda visitor, including inside

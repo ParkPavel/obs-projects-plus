@@ -13,6 +13,7 @@
   import type { BoardThumbnailLayout } from "../../types";
   import type { CardFrame, NormalizedCardFrames } from "src/ui/components/SharedCard/cardFrames";
   import NoteDraft from "src/ui/components/NoteDraft.svelte";
+  import type { SuggestedNoteProperties } from "src/lib/helpers";
   import type { ProjectDefinition } from "src/settings/settings";
   import { openContextMenu } from "src/lib/contextMenu";
   import { toRem } from "src/ui/utils/cssLength";
@@ -57,9 +58,11 @@
   export let onRecordAdd: (
     name: string,
     templatePath: string,
-    project: ProjectDefinition
+    project: ProjectDefinition,
+    approved?: SuggestedNoteProperties,
   ) => void | Promise<unknown>;
   export let onColumnPin: (name: string) => void;
+  export let suggestions: SuggestedNoteProperties | undefined = undefined;
   export let onColumnPersist: (name: string) => void;
   export let onColumnCollapse: OnColumnCollapse;
   export let onColumnDelete: (name: string, records: DataRecord[]) => void;
@@ -76,9 +79,10 @@
   async function saveNewRecord(
     noteName: string,
     templatePath: string,
-    noteProject: ProjectDefinition
+    noteProject: ProjectDefinition,
+    approved?: SuggestedNoteProperties,
   ) {
-    await onRecordAdd(noteName, templatePath, noteProject);
+    await onRecordAdd(noteName, templatePath, noteProject, approved);
     addingRecord = false;
   }
 
@@ -218,6 +222,7 @@
         <div class="ppp-board-note-draft">
           <NoteDraft
             {project}
+            {suggestions}
             onSave={saveNewRecord}
             onCancel={() => (addingRecord = false)}
           />

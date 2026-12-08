@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Projects Plus 3.7.4"><meta name="color-scheme" content="light dark">
+<meta name="referrer" content="strict-origin-when-cross-origin"><title>Projects Plus 3.7.4 · Projects Plus</title>
+<meta property="og:type" content="website"><meta property="og:title" content="Projects Plus 3.7.4"><meta property="og:description" content="Projects Plus 3.7.4"><meta property="og:url" content="https://parkpavel.github.io/obs-projects-plus/read/release-3.7.4.html"><meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://parkpavel.github.io/obs-projects-plus/read/release-3.7.4.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/site.css">
+<script type="module" src="../assets/site.js"></script></head>
+<body data-prefix="../" data-language="en"><a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><a class="wordmark" href="../en.html" aria-label="Projects Plus"><span class="brand-icon" aria-hidden="true">P<span>+</span></span>Projects Plus</a>
+<nav aria-label="Main navigation"><a href="../en.html#ideas">Garden of ideas</a><a href="../read/user-guide-en.html">Documentation</a><a href="../en.html#screenshots">Screenshots</a><a class="nav-support" href="https://web.tribute.tg/d/Sh6">♡ Support</a><a class="language" href="../read/release-3.7.4-ru.html" hreflang="ru">Русский</a><a class="nav-github" href="https://github.com/ParkPavel/obs-projects-plus">GitHub ↗</a></nav></header>
+<main id="main" class="doc-layout"><aside class="doc-sidebar"><a href="../en.html">← Explore the plugin</a><strong>On this page</strong><nav aria-label="On this page"><a href="#scan-receipts-and-products">Scan receipts and products</a><a href="#calendar-agenda-and-reminders">Calendar, Agenda, and reminders</a></nav></aside><article class="doc-article"><p class="doc-version">Documentation follows the source code; an installed release may differ.</p><h1 id="projects-plus-374">Projects Plus 3.7.4</h1>
+<p><a href="../read/release-3.7.4-ru.html">Русский</a> · <a href="../read/upgrade.html">Updating and rolling back</a> · <a href="../read/changelog.html">Changelog</a></p>
+<p>This version fills notes from scans, adds reminder defaults to calendar views, and lets you rename notes from their properties panel.</p>
+<h2 id="scan-receipts-and-products">Scan receipts and products</h2>
+<ol>
+<li>Choose <strong>Fill with scanner</strong> from note properties, the available note actions, or the new-note form. Start with automatic detection. Select a camera if you have several. Autofocus depends on the camera. If live capture is difficult, choose a photo or enter the code manually.</li>
+<li>For a fiscal QR code, check the receipt details. Import an electronic receipt from a JSON file or pasted JSON, read a photo of the paper receipt, or request items online through Proverka Cheka with your own API token. The online request sends the fiscal details and token to that service. The photo and note stay on your device.</li>
+<li>For an EAN or UPC product code, check for a matching note in your vault or explicitly search Open Food Facts. Ingredients and nutrition depend on the product record. Serving nutrition requires values per 100 g or 100 mL and a matching serving unit.</li>
+<li>Open <strong>Copy to my properties</strong>, choose destination properties and value formats, then review the preview before writing. You can remember mappings on the current device.</li>
+</ol>
+<p>For offline item recognition, download <code>projects-plus-receipt-ocr-v1.zip</code> from the <a href="https://github.com/ParkPavel/obs-projects-plus/releases">release assets</a>. After reading the fiscal QR code, open <strong>Paper receipt items</strong> and choose <strong>Install OCR pack</strong>. Install the pack once per vault. Compare the recognized items with the receipt before writing, especially if totals differ.</p>
+<h2 id="calendar-agenda-and-reminders">Calendar, Agenda, and reminders</h2>
+<p>Set <strong>Calendar reminder</strong> in the relevant calendar view, for example 15 minutes before an event. It applies to notes with a specific time that belong to the view. For events in several matching views, the earliest reminder applies. Use <strong>Set reminder</strong> to set a custom time, mute this note on the current device, or return to the view rule. A relative reminder follows a rescheduled event.</p>
+<p>When creating an event, review the dates, times, reminder, and suggested properties before saving. The source, selected date, and unambiguous conditions can supply suggested values. The compact Agenda opens the source note. To change a note&#39;s name, open its properties and choose <strong>Rename note</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Channel</th>
+<th>How it works</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Inside Obsidian</td>
+<td>The alert and history are available in <strong>Reminders</strong> while Obsidian is running. <strong>Sync through the note</strong> can share an individual rule with devices that explicitly follow it and receive the note.</td>
+</tr>
+<tr>
+<td>Desktop system banner</td>
+<td>Open <strong>Delivery settings</strong> in <strong>Reminders</strong> and send a test banner. On Windows, check the permission for Obsidian, sound, and Do Not Disturb. Obsidian must keep running, including when its window is minimized.</td>
+</tr>
+<tr>
+<td>iPhone and Android</td>
+<td>Alerts appear inside Obsidian. This release does not send plugin alerts to the device notification center or deliver them after Obsidian closes.</td>
+</tr>
+<tr>
+<td>Calendar app</td>
+<td>Use <strong>System calendar → Export .ics</strong> to transfer upcoming reminders. Check the import and alert settings in that calendar app. Keep imported events up to date manually after changes in Projects Plus.</td>
+</tr>
+</tbody></table>
+<p>System widgets and automatic sync with online calendars remain on the <a href="../read/roadmap.html">roadmap</a>. <a href="../read/development-3.7.3.html">Project transfer and settings backups</a> are available in <strong>Settings → Projects Plus → Projects</strong>.</p>
+<p class="doc-source"><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/docs/release-3.7.4.md">Page source ↗</a></p></article></main>
+<footer class="site-footer"><a class="wordmark" href="../en.html">Projects Plus</a><p>An open-source project by Park Pavel. Based on Obsidian Projects by Marcus Olsson.</p><div><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/LICENSE">Apache-2.0</a><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/NOTICE">Attribution</a><a href="https://web.tribute.tg/d/Sh6">♡ Support the project</a><a href="https://github.com/ParkPavel/obs-projects-plus/issues">Feedback</a></div></footer>
+<aside class="search-panel" aria-label="Search documentation"><label for="doc-search">Search documentation</label><div class="search-input-wrap"><input id="doc-search" type="search" placeholder="Search…" autocomplete="off" aria-controls="search-results"><kbd>/</kbd></div><ul id="search-results" hidden></ul><p id="search-status" role="status" aria-live="polite" data-empty="No matches. Try “calendar”, “formula” or “source”."></p></aside>
+</body></html>

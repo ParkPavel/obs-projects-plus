@@ -48,6 +48,7 @@
   import type { BoardThumbnailLayout } from "../../types";
   import type { CardFrame, NormalizedCardFrames } from "src/ui/components/SharedCard/cardFrames";
   import type { ProjectDefinition } from "src/settings/settings";
+  import type { SuggestedNoteProperties } from "src/lib/helpers";
 
   export let columns: Column[];
   export let project: ProjectDefinition;
@@ -65,6 +66,8 @@
   export let onRecordCheck: OnRecordCheck;
   export let onRecordUpdate: OnRecordUpdate;
   export let onRecordAdd: OnRecordAdd;
+  export let boardSuggestions: SuggestedNoteProperties | undefined = undefined;
+  export let suggestionGroup: string | undefined = undefined;
   export let columnWidth: number;
   export let onSortColumns: OnSortColumns;
   export let onColumnAdd: OnColumnAdd;
@@ -509,8 +512,11 @@
               {checkField}
               {onRecordCheck}
               {project}
-              onRecordAdd={(name, templatePath, noteProject) =>
-                onRecordAdd(column.id, name, templatePath, noteProject)}
+              suggestions={boardSuggestions && {
+                ...boardSuggestions, ...(suggestionGroup && column.id !== $i18n.t("views.board.no-status") && { [suggestionGroup]: column.id }),
+              }}
+              onRecordAdd={(name, templatePath, noteProject, approved) =>
+                onRecordAdd(column.id, name, templatePath, noteProject, approved)}
               onDrop={(record, records, trigger) => {
                 if (trigger === "droppedIntoAnother") return;
                 onRecordUpdate(record, { ...column, records }, "addToColumn");
@@ -615,8 +621,11 @@
               {checkField}
               {onRecordCheck}
               {project}
-              onRecordAdd={(name, templatePath, noteProject) =>
-                onRecordAdd(column.id, name, templatePath, noteProject)}
+              suggestions={boardSuggestions && {
+                ...boardSuggestions, ...(suggestionGroup && column.id !== $i18n.t("views.board.no-status") && { [suggestionGroup]: column.id }),
+              }}
+              onRecordAdd={(name, templatePath, noteProject, approved) =>
+                onRecordAdd(column.id, name, templatePath, noteProject, approved)}
               onDrop={(record, records, trigger) => {
                 switch (trigger) {
                   case "droppedIntoZone":

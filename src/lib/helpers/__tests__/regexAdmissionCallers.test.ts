@@ -29,7 +29,7 @@ test("a saved visual filter fails closed on inconclusive complexity", () => {
 });
 
 test("UNPIVOT reports an inconclusive pattern instead of returning silently matched rows", () => {
-  const result = executeTransform(frame, { steps: [{ type: "unpivot", fieldGroups: [{ pattern: "item(\\d+)", outputName: "value" }], keepFields: [] }] });
+  const result = executeTransform(frame, { steps: [{ type: "unpivot", fieldGroups: [{ pattern: "[i]tem(\\d+)", outputName: "value" }], keepFields: [] }] });
   expect(result.data).toBe(frame);
   expect(result.meta.warnings).toContainEqual(expect.stringMatching(/skipped regex pattern.*unverified/));
 });

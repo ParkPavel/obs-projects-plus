@@ -4,14 +4,14 @@ type Admission = "unsafe" | "unverified" | null;
 const MAX_ADMISSIONS = 256;
 const UNVERIFIED_TTL_MS = 15_000;
 const admissions = new Map<string, { issue: Admission; expires: number }>();
-// Literals with optional anchors or one capture have no branching/quantification.
 const LITERAL = /^\^?[\p{L}\p{N}_ \t,:@#%&=/-]*\$?$/u;
 
-function isLiteral(source: string): boolean {
-  const captured = /^\^?\((?:\?<[^>]+>)?([^()]*)\)\$?$/u.exec(source)?.[1];
+function isSimplePattern(source: string): boolean {
+  const captured = /^\^?\((?:\?:|\?<[^>]+>)?([^()]*)\)\$?$/u.exec(source)?.[1];
+  // Literal prefixes followed by one numeric capture have no competing suffix.
   return LITERAL.test(source)
-    || (captured !== undefined && LITERAL.test(captured))
-    || (source.startsWith("^(?:") && source.endsWith(")$") && LITERAL.test(source.slice(4, -2)));
+    || /^\^\(\?:(?:[\p{L}\p{N}_ -]+|\(\?:[\p{L}\p{N}_ -]+(?:\|[\p{L}\p{N}_ -]+)+\))\(\\d\+\)\)\$$/u.test(source)
+    || (captured !== undefined && captured.split("|").every(part => LITERAL.test(part)));
 }
 
 /** Cache syntax facts only; native RegExp objects and lastIndex are never shared. */
@@ -28,7 +28,7 @@ export function regexAdmission(source: string, flags: string, knownUnsafe: () =>
   try {
     if (knownUnsafe()) issue = "unsafe";
     else if (!/[^dgimsuy]/.test(flags)) {
-      if (isLiteral(source)) issue = null;
+      if (isSimplePattern(source)) issue = null;
       else {
         const result = isSafePattern(source, {
           caseInsensitive: flags.includes("i"), unicode: flags.includes("u"),

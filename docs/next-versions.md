@@ -2,7 +2,7 @@
 
 [Русский](next-versions-RU.md) · [Roadmap](../ROADMAP.md)
 
-Version 3.7.3 is available. The [project transfer guide](development-3.7.3.md) explains how to use it. Version 3.7.4 is planned.
+The [3.7.3 project transfer guide](development-3.7.3.md) and [3.7.4 scanner and reminders guide](release-3.7.4.md) describe how to use these versions.
 
 ## 3.7.3: synchronization, backups and project exchange
 
@@ -14,11 +14,11 @@ A mirror exposes current settings, and versioned backups support recovery of ear
 
 [3.7.3 architecture, stages and acceptance](plan-3.7.3.md).
 
-## 3.7.4: bring the project closer on mobile
+## 3.7.4 · Project tools on desktop and mobile
 
-Explore compact project elements, system mobile widgets and event reminders on selected devices. First establish feasible iOS/Android integration, background behaviour, permissions and data refresh. In-Obsidian widgets and OS home-screen widgets are different tasks; a JavaScript timer cannot guarantee notification delivery after app closure.
+Version 3.7.4 adds scanning for receipt and product notes, calendar-view reminder defaults, note overrides, desktop banners while Obsidian is running, and manual calendar export. See the [guide and platform support](release-3.7.4.md).
 
-[3.7.4 research plan](plan-3.7.4.md).
+System widgets, native phone notifications, and automatic calendar sync remain on the [roadmap](../ROADMAP.md).
 
 ## Contribute a scenario
 

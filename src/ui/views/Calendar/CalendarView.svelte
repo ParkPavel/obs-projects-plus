@@ -12,7 +12,7 @@
     type DataRecord,
   } from "src/lib/dataframe/dataframe";
   import { updateRecordValues } from "src/lib/datasources/helpers";
-  import { formatDateForProject, getFilterValuesFromConditions } from "src/lib/helpers";
+  import { formatDateForProject, suggestNoteProperties } from "src/lib/helpers";
   import { i18n } from "src/lib/stores/i18n";
   import { app } from "src/lib/stores/obsidian";
   import { activateRecord, openRecord, modeFromNewLeaf } from "src/lib/record/openRecord";
@@ -47,6 +47,8 @@
   import YearHeatmap from "./components/Calendar/YearHeatmap.svelte";
   import { ErrorBoundary } from "src/ui/components/ErrorBoundary";
   import AgendaSidebar from "./components/Timeline/AgendaSidebar.svelte";
+  import { openNoteReminder, setDraftReminder } from "src/ui/reminders/reminders";
+  import { calendarEventReminderMapping } from "./calendarReminderRules";
   import { DayPopup } from "./components/DayPopup";
   import { DuplicatePopup } from "./components/DuplicatePopup";
   import type { CalendarConfig, ProcessedCalendarData, ProcessedRecord } from "./types";
@@ -269,10 +271,10 @@
   )) draftCtl.cancel();
   $: draftUntitled = $i18n.t("modals.note.create.untitled");
   $: shownDraft = draftState.draft ? draftRecord(draftState.draft, draftUntitled) : null;
-  $: draftStatusOptions = namesToOptions(valueSuggestions(records, fields.find((f) => f.name === draftMap.status), { templateFolders: templateFoldersOf($app) }));
-  $: draftKey = draftState.draft ? `${draftState.draft.session}.${draftState.draft.revision}` : "";
-  // The draft is added to the frame, never put in its place.
-  $: displayFrame = shownDraft ? { ...frame, records: [...frame.records, shownDraft] } : frame;
+  $: hasDraft = Boolean(draftState.draft);
+  $: draftStatusOptions = hasDraft && draftMap.status
+    ? namesToOptions(valueSuggestions(records, fields.find((f) => f.name === draftMap.status), { templateFolders: templateFoldersOf($app) }))
+    : [];
 
   // Agenda records filtering (v3.0.4)
   // Standard mode: use all records (AgendaSidebar handles its own date filtering)
@@ -1299,19 +1301,17 @@
   // Function body is NOT analyzed for $: dependencies — only the explicit arguments are tracked.
   // w4-calendar-draft: a draft is drawn even before the frame has a date field.
   $: processedStartField = dateField?.name ?? (shownDraft ? draftMap.start : undefined);
-  $: updateProcessedData(processedStartField, colorConfig, records, fields, dataVersion, draftKey, displayFrame, getRecordColor, project.dateFormat?.writeFormat);
+  $: updateProcessedData(processedStartField, colorConfig, records, fields, dataVersion, shownDraft, getRecordColor, project.dateFormat?.writeFormat);
   function updateProcessedData(
     startField: string | undefined,
     cfg: typeof config,
     recs: typeof records,
     frameFields: typeof fields,
     dv: typeof dataVersion,
-    dk: string,
-    fr: typeof frame,
+    previewRecord: DataRecord | null,
     getColor: typeof getRecordColor,
     writeFormat?: string
   ): void {
-    const previewRecord = dk ? fr.records.find((record) => isDraftId(record.id)) : undefined;
     if (startField && cfg && recs && frameFields && (recs.length > 0 || previewRecord)) {
       // Cheap change detection: dataVersion increments on every data update,
       // configKey only includes fields that affect processing
@@ -1324,14 +1324,14 @@
         lastProcessedRecords = recs;
         lastProcessedFields = frameFields;
         lastProcessedColor = getColor;
-        cachedBaseProcessedData = processCalendarData({ ...fr, fields: frameFields, records: recs }, cfg, getColor, writeFormat, startField);
+        cachedBaseProcessedData = processCalendarData({ fields: frameFields, records: recs }, cfg, getColor, writeFormat, startField);
         calendarLogger.debug('[Perf] processCalendarData called', { data: { dataVersion: dv, records: recs.length } });
       }
       if (!cachedBaseProcessedData) return;
       cachedProcessedData = previewRecord
         ? mergeCalendarPreview(
           cachedBaseProcessedData,
-          processCalendarData({ ...fr, fields: frameFields, records: [previewRecord] }, cfg, getColor, writeFormat, startField)
+          processCalendarData({ fields: frameFields, records: [previewRecord] }, cfg, getColor, writeFormat, startField)
         )
         : cachedBaseProcessedData;
     } else {
@@ -1635,7 +1635,7 @@
       durationMinutes: creationDurationOf(config),
       name: initialNoteName(project, startTime ? { date, time: startTime } : { date }),
       templatePath: project.templates.at(0) ?? "",
-      prefill: getFilterValuesFromConditions(filterConditions),
+      prefill: suggestNoteProperties(filterConditions, fields, project),
       mapping: draftMap,
     });
   }
@@ -1650,7 +1650,35 @@
     if (dataReadOnly || readonly) return;
     if (draftState.draft?.owner !== draftOwner) return;
     const result = await draftCtl.confirm(
-      ({ name, templatePath, values, defaults }) => api.addRecord(createDataRecord(name, project, values), fields, templatePath, undefined, defaults),
+      async ({ name, templatePath, values, defaults }, draft) => {
+        const host = get(app);
+        const record = createDataRecord(name, project, values);
+        const format = project.dateFormat?.writeFormat;
+        const mapping = calendarEventReminderMapping(record, {
+          ...config, startDateField: draft.mapping.start, startTimeField: draft.mapping.startTime,
+        }, fields, format);
+        await api.addRecord(record, fields, templatePath, undefined, defaults);
+        if (!draft.hasTime || draft.reminder === "view") return;
+        const saved = await setDraftReminder(host, record.id, draft.reminder, mapping).catch(() => false);
+        if (!saved) {
+          const writer = get(i18n);
+          const doc = host.workspace.containerEl.ownerDocument;
+          const message = doc.createDocumentFragment();
+          message.append(writer.t("reminders.draft-reminder-error") + " ");
+          const created = host.vault.getAbstractFileByPath(record.id);
+          if (created instanceof TFile) {
+            const retry = message.createEl("button", { text: writer.t("reminders.draft-reminder-retry"), attr: { type: "button" } });
+            retry.addEventListener("click", event => {
+              event.stopPropagation();
+              if (host.vault.getAbstractFileByPath(created.path) === created) {
+                openNoteReminder(host, created, mapping ?? null, () => !dataReadOnly && !readonly);
+              }
+              notice.hide();
+            });
+          }
+          const notice = new Notice(message, 0);
+        }
+      },
       dayjs(),
       get(i18n).t("modals.note.create.untitled")
     );
@@ -1686,6 +1714,15 @@
   function handleAgendaRecordClick(id: string, event?: MouseEvent) {
     const record = records.find((r: DataRecord) => r.id === id);
     if (record) void activateRecord({ id: record.id, readonly: dataReadOnly || readonly }, event, { app: get(app) });
+  }
+
+  function handleAgendaReminder(id: string) {
+    const host = get(app);
+    const file = host.vault.getAbstractFileByPath(id);
+    const record = agendaSidebarRecords.find(row => row.id === id);
+    if (!(file instanceof TFile) || file.extension !== "md" || !record) return;
+    const mapping = calendarEventReminderMapping(record, config, fields, project.dateFormat?.writeFormat);
+    openNoteReminder(host, file, mapping ?? null, () => !dataReadOnly && !readonly);
   }
   
   /**
@@ -1999,10 +2036,12 @@
         dateField={dateField?.name}
         dateMapping={agendaDateMapping}
         timeField={config?.startTimeField}
+        endTimeField={config?.endTimeField}
         {colorField}
         checkField={booleanField?.name}
         timezone={timezoneValue}
         onRecordClick={handleAgendaRecordClick}
+        onRecordReminder={handleAgendaReminder}
         onCreateRecord={!readonly && !dataReadOnly ? (date) => handleRecordAdd(date) : undefined}
         visible={agendaVisible}
         collapsed={isAgendaCollapsed(isMobile, config?.agendaOpen)}
@@ -2022,6 +2061,11 @@
       controller={draftCtl}
       templates={project.templates}
       statusOptions={draftStatusOptions}
+      reminderLeadMinutes={embedded ? null : config?.reminderLeadMinutes}
+      reminderTimezone={timezoneValue}
+      host={$app}
+      {fields}
+      dateFormat={project.dateFormat}
       {embedded}
       nameProblem={(fileName) => noteNameProblem($app, project, fileName)}
       autoFocus={!isMobile}

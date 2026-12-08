@@ -791,6 +791,11 @@ body {
 .ppp-transfer-viewport .ppp-transfer-flow { flex: 1 1 auto; max-height: 100%; }
 .ppp-transfer-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .ppp-transfer-body > p:first-child { margin-top: 0; color: var(--text-muted); }
+.ppp-scan-video {
+  inline-size: 100%;
+  max-block-size: 16em;
+  object-fit: contain;
+}
 .ppp-transfer-status:empty, .ppp-transfer-documents:empty { margin: 0; }
 .ppp-transfer-status:not(:empty) { margin-block: var(--size-4-3); }
 .ppp-transfer-actions { flex: none; padding-top: var(--size-4-2); border-top: var(--border-width) solid var(--background-modifier-border); }
@@ -803,6 +808,29 @@ body {
 .ppp-transfer-review > :first-child { margin-top: 0; }
 .ppp-transfer-review > :last-child { margin-bottom: 0; }
 .ppp-transfer-disclosure > summary, .ppp-transfer-review summary { cursor: pointer; min-height: var(--ppp-touch-target-min); align-content: center; }
+.ppp-note-scanner .ppp-scan-options,
+.ppp-reminder-centre .ppp-transfer-disclosure {
+  border-block-start: var(--border-width) solid var(--background-modifier-border);
+}
+.ppp-note-scanner .ppp-scan-preview:not(:empty) {
+  border-block-start: var(--border-width) solid var(--background-modifier-border);
+  margin-block-start: var(--size-4-2);
+  padding-block-start: var(--size-4-2);
+}
+.ppp-note-scanner .ppp-scan-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+}
+.ppp-note-scanner .ppp-scan-preview-bar > h3 { margin-block-start: 0; }
+.ppp-reminder-centre .extra-setting-button { min-inline-size: var(--ppp-touch-target-min); min-block-size: var(--ppp-touch-target-min); }
+.ppp-note-scanner .ppp-scan-preview-bar > h3 { margin-block-end: 0; }
+.ppp-note-scanner .ppp-transfer-body > p:first-child,
+.ppp-reminder-centre .setting-item-name,
+.ppp-reminder-centre .ppp-transfer-status { overflow-wrap: anywhere; }
+.ppp-note-scanner .ppp-scan-preview-bar > button { min-block-size: var(--ppp-touch-target-min); }
 .ppp-configuration-changes { list-style: none; padding-inline-start: 0; }
 .ppp-configuration-changes li + li { border-top: var(--border-width) solid var(--background-modifier-border); padding-top: var(--size-4-2); }
 .ppp-configuration-changes p { margin-block: var(--size-4-1) var(--size-4-2); white-space: pre-wrap; }
@@ -813,6 +841,7 @@ body {
 @media (max-width: 30rem) {
   .ppp-transfer-viewport .modal { width: 100%; }
   .ppp-transfer-modal .ppp-transfer-actions .setting-item-control > button { width: 100%; }
+  .ppp-note-scanner .ppp-transfer-actions .setting-item-control > button { width: auto; flex: 1 1 0; min-width: 0; }
 }
 
 /* i2-base-style: on a phone a setting row's name was squeezed to «Н…» and

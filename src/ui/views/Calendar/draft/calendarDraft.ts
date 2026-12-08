@@ -134,10 +134,42 @@ export interface CalendarDraft {
   readonly icon: string;
   readonly done: boolean;
   readonly status: string;
-  readonly edited: readonly ("color" | "icon" | "status" | "done")[];
+  readonly edited: readonly ("color" | "icon" | "status" | "done" | "allDay")[];
   /** The view's defaults (filter prefill), written under the mapped values. */
   readonly prefill: Values;
+  readonly skippedPrefill: readonly string[];
+  readonly extraProperties: Values;
+  readonly reminder: "view" | "off" | number;
   readonly mapping: DraftMapping;
+}
+
+const reservedProperty = /^(?:name$|path$|id$|pp_|\$|__proto__$|constructor$|prototype$)/i;
+
+export function isExtraDraftProperty(m: DraftMapping, key: string): boolean {
+  return key.trim() !== "" && !reservedProperty.test(key) &&
+    ![m.start, m.end, m.startTime, m.endTime, m.creation, m.check, m.status, m.color, m.icon, ...m.computed].includes(key);
+}
+
+export function suggestedDraftFields(draft: CalendarDraft): [string, string | number | boolean][] {
+  return Object.entries(draft.prefill).filter((entry): entry is [string, string | number | boolean] =>
+    isExtraDraftProperty(draft.mapping, entry[0]) &&
+    (typeof entry[1] === "string" || typeof entry[1] === "boolean" || typeof entry[1] === "number"));
+}
+
+function writableClockFields(mapping: DraftMapping): string[] {
+  const { startTime, endTime } = mapping;
+  const otherFields = { ...mapping, startTime: "", endTime: "" };
+  return [startTime, endTime].filter(key => isExtraDraftProperty(otherFields, key));
+}
+
+function draftPrefill(draft: CalendarDraft): Values {
+  const values = { ...draft.prefill };
+  for (const key of Object.keys(values)) if (reservedProperty.test(key)) delete values[key];
+  for (const key of draft.skippedPrefill) delete values[key];
+  if (!draft.hasTime) {
+    for (const key of writableClockFields(draft.mapping)) delete values[key];
+  }
+  return { ...values, ...draft.extraProperties };
 }
 
 /** `HH:mm` (24:00 included) on `day`, past midnight rolling into the next day. */
@@ -220,7 +252,7 @@ export function draftFileName(draft: CalendarDraft, untitled: string): string {
 /** The temporary record the calendar draws. Its id is not a path and ends in a title. */
 export function draftRecord(draft: CalendarDraft, untitled: string): DataRecord {
   const m = draft.mapping;
-  const values: Values = { ...draft.prefill, ...timeValues(draft.start, draft.end, m, draft.hasTime) };
+  const values: Values = { ...draftPrefill(draft), ...timeValues(draft.start, draft.end, m, draft.hasTime) };
   // The start stored in the name is read from the title in the id, as a note's file name is.
   if (m.start === "name") delete values["name"];
   if (m.color) values[m.color] = draft.color || null;
@@ -259,7 +291,7 @@ export function draftNeedsSeparateEnd(draft: CalendarDraft): boolean {
  */
 export function draftPayload(draft: CalendarDraft, today: Dayjs, untitled: string): DraftPayload {
   const m = draft.mapping;
-  const values: Values = { ...draft.prefill, ...timeValues(draft.start, draft.end, m, draft.hasTime) };
+  const values: Values = { ...draftPrefill(draft), ...timeValues(draft.start, draft.end, m, draft.hasTime) };
   if (m.start === "name") delete values["name"];
   if (m.creation) values[m.creation] = (draft.hasTime ? today : draft.start).format(DAY);
   if (m.check && (!draft.templatePath || draft.done || draft.edited.includes("done"))) values[m.check] = draft.done;
@@ -267,6 +299,9 @@ export function draftPayload(draft: CalendarDraft, today: Dayjs, untitled: strin
   if (m.color && (draft.color || draft.edited.includes("color"))) values[m.color] = draft.color || null;
   if (m.icon && (draft.icon.trim() || draft.edited.includes("icon"))) values[m.icon] = draft.icon.trim() || null;
   const defaults: Values = {};
+  if (!draft.hasTime && draft.edited.includes("allDay")) {
+    for (const key of writableClockFields(m)) values[key] = null;
+  }
   if (m.color) defaults[m.color] = null;
   if (m.icon) defaults[m.icon] = null;
   if (m.status) defaults[m.status] = null;
@@ -289,7 +324,7 @@ export interface DraftBegin {
   readonly mapping: DraftMapping;
 }
 
-export type DraftEdit = Partial<Pick<CalendarDraft, "name" | "templatePath" | "color" | "icon" | "done" | "status">>;
+export type DraftEdit = Partial<Pick<CalendarDraft, "name" | "templatePath" | "color" | "icon" | "done" | "status" | "reminder">>;
 
 export interface DraftState {
   readonly draft: CalendarDraft | null;
@@ -306,6 +341,9 @@ export interface CalendarDraftController extends Readable<DraftState> {
   begin(input: DraftBegin): CalendarDraft | null;
   move(date: Dayjs, options?: RecordChangeOptions): void;
   edit(fields: DraftEdit): void;
+  toggleSuggestedField(key: string, include: boolean): void;
+  setExtraProperty(key: string, value: Optional<DataValue>): void;
+  setAllDay(allDay: boolean): void;
   /** A new start keeps the length; the end follows it. */
   setStart(start: Dayjs): void;
   /** An end on or before the start becomes the shortest event after it. */
@@ -376,6 +414,9 @@ export function createCalendarDraft(): CalendarDraftController {
         status: mapping.status ? textOf(prefill[mapping.status]) : "",
         edited: [],
         prefill,
+        skippedPrefill: [],
+        extraProperties: {},
+        reminder: "view",
         mapping,
       };
       set({ draft, saving: false, error: null });
@@ -403,6 +444,40 @@ export function createCalendarDraft(): CalendarDraftController {
       if (draft) {
         const touched = (["color", "icon", "status", "done"] as const).filter((key) => key in fields);
         change(draft, { ...fields, edited: [...new Set([...draft.edited, ...touched])] });
+      }
+    },
+
+    toggleSuggestedField(key, include) {
+      const draft = editable();
+      if (!draft || !suggestedDraftFields(draft).some(([field]) => field === key)) return;
+      const skipped = new Set(draft.skippedPrefill);
+      if (include) skipped.delete(key);
+      else skipped.add(key);
+      change(draft, { skippedPrefill: [...skipped] });
+    },
+
+    setExtraProperty(key, value) {
+      const draft = editable();
+      if (!draft || !isExtraDraftProperty(draft.mapping, key)) return;
+      const extraProperties = { ...draft.extraProperties };
+      if (value === undefined) delete extraProperties[key];
+      else extraProperties[key] = value;
+      change(draft, { extraProperties });
+    },
+
+    setAllDay(allDay) {
+      const draft = editable();
+      if (!draft || draft.hasTime === !allDay || hasComputedDraftTime(draft)) return;
+      const { startTime, endTime, computed } = draft.mapping;
+      if (!allDay && [startTime, endTime].some(key => computed.includes(key))) return;
+      const firstDay = draft.start.startOf("day");
+      const lastDay = draft.end.startOf("day");
+      if (allDay) {
+        change(draft, { hasTime: false, start: firstDay, end: lastDay, edited: [...new Set([...draft.edited, "allDay" as const])] });
+      } else {
+        const start = clockOn(firstDay, "09:00");
+        const end = clockOn(lastDay, "09:00").add(draft.durationMinutes, "minute");
+        change(draft, { hasTime: true, start, end });
       }
     },
 

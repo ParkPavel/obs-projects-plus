@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Receipt and product scanning in Projects Plus 3.7.4"><meta name="color-scheme" content="light dark">
+<meta name="referrer" content="strict-origin-when-cross-origin"><title>Receipt and product scanning in Projects Plus 3.7.4 · Projects Plus</title>
+<meta property="og:type" content="website"><meta property="og:title" content="Receipt and product scanning in Projects Plus 3.7.4"><meta property="og:description" content="Receipt and product scanning in Projects Plus 3.7.4"><meta property="og:url" content="https://parkpavel.github.io/obs-projects-plus/read/plan-3.7.4-scanner.html"><meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://parkpavel.github.io/obs-projects-plus/read/plan-3.7.4-scanner.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/site.css">
+<script type="module" src="../assets/site.js"></script></head>
+<body data-prefix="../" data-language="en"><a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><a class="wordmark" href="../en.html" aria-label="Projects Plus"><span class="brand-icon" aria-hidden="true">P<span>+</span></span>Projects Plus</a>
+<nav aria-label="Main navigation"><a href="../en.html#ideas">Garden of ideas</a><a href="../read/user-guide-en.html">Documentation</a><a href="../en.html#screenshots">Screenshots</a><a class="nav-support" href="https://web.tribute.tg/d/Sh6">♡ Support</a><a class="language" href="../read/plan-3.7.4-scanner-ru.html" hreflang="ru">Русский</a><a class="nav-github" href="https://github.com/ParkPavel/obs-projects-plus">GitHub ↗</a></nav></header>
+<main id="main" class="doc-layout"><aside class="doc-sidebar"><a href="../en.html">← Explore the plugin</a><strong>On this page</strong><nav aria-label="On this page"><a href="#user-flow">User flow</a><a href="#data-sources">Data sources</a><a href="#data-model-and-integration">Data model and integration</a><a href="#mobile-prototype-and-acceptance">Mobile prototype and acceptance</a></nav></aside><article class="doc-article"><p class="doc-version">Documentation follows the source code; an installed release may differ.</p><h1 id="receipt-and-product-scanning-in-projects-plus-374">Receipt and product scanning in Projects Plus 3.7.4</h1>
+<p><a href="../read/plan-3.7.4-scanner-ru.html">Русский</a> · <a href="../read/plan-3.7.4.html">3.7.4 plan</a> · <a href="../read/architecture-3.7.4.html">Architecture and entry points</a></p>
+<p>This is the design specification. For the scanner in the finished version, follow the <a href="../read/release-3.7.4.html">3.7.4 release guide</a>.</p>
+<h2 id="user-flow">User flow</h2>
+<p><strong>Fill with scanner</strong> opens the tool from Properties, record menus and the new-note form. New notes use a default destination or prompt for one on launch. <strong>Receipt</strong> and <strong>Product</strong> both support camera, image and typed input. The target note or folder is visible before saving.</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Prefilled fields</th>
+<th>Before saving</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Scan a fiscal receipt QR</td>
+<td>Date and time as printed, total, transaction type and fiscal identifiers. Merchant and items come from an electronic receipt or text recognition.</td>
+<td>Review items and total. Save an incomplete purchase and fill it in later if items are missing.</td>
+</tr>
+<tr>
+<td>Scan a product barcode</td>
+<td>Name, brand, ingredients and nutrition when available in the vault or an enabled catalogue.</td>
+<td>Compare values with the label, save the product, or enter an amount to calculate serving nutrition.</td>
+</tr>
+</tbody></table>
+<p>The preview shows sources and missing fields. Saving takes one action once the preview is ready. A duplicate scan offers to open or update the existing note, with a preview of updates. A product note stores reference data. A serving and an actual consumption record are separate from both the product reference and the purchase.</p>
+<h2 id="data-sources">Data sources</h2>
+<ul>
+<li><strong>Russian fiscal QR.</strong> Start with the FNS format using <code>t</code>, <code>s</code>, <code>fn</code>, <code>i</code>, <code>fp</code> and <code>n</code>. Parse it on-device. An electronic receipt, image recognition or manual entry supplies the merchant and line items. Payment QRs, QR links and retailer-specific barcodes are separate formats. The scanner never opens links automatically. <a href="https://www.nalog.gov.ru/rn32/news/seminar/16630385/">FNS receipt verification</a></li>
+<li><strong>Receipt items.</strong> Start by prototyping import of a supported user-supplied electronic receipt file. Choose a format after inspecting redacted samples. Compare on-device OCR on real hardware using faded receipts, Cyrillic, discounts and weighted goods. Automated item retrieval by QR needs a documented provider with verified access, permitted use, coverage and costs. Published FNS API terms require registration and restrict use. They do not establish a universal route for purchase tracking. <a href="https://www.nalog.gov.ru/files/kkt/pdf/%D0%A3%D1%81%D0%BB%D0%BE%D0%B2%D0%B8%D1%8F%20%D0%B8%D1%81%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F.pdf">FNS terms</a></li>
+<li><strong>Product barcodes.</strong> Start with EAN-13, EAN-8, UPC-A and UPC-E. Validate check digits, retain leading zeros and normalize equivalent UPC/EAN values to one key. The number usually identifies the product. Nutrition comes from a catalogue. Check confirmed vault notes first. Open Food Facts is the first optional online candidate, subject to coverage, licensing, attribution, limits and a public Obsidian request path that supports the required User-Agent. Allow manual label entry for missing products or fields. Consider label OCR separately. <a href="https://www2.gs1.org/standards/get-barcodes">GS1</a> · <a href="https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/">Open Food Facts API</a></li>
+</ul>
+<h2 id="data-model-and-integration">Data model and integration</h2>
+<ul>
+<li><strong>Purchase.</strong> One note per receipt. Expose date, merchant, total, currency, transaction type and completion status as properties. Write a readable table with item name, quantity, unit, price and line total. Keep RUB amounts internally in kopecks and quantities separate. Store fiscal identifiers as strings. Preserve receipt wall time without automatically assigning the current phone&#39;s time zone. Use <code>fn</code> + <code>i</code> + <code>fp</code> as the fiscal duplicate key. Reflect refunds, discounts and rounding in the transaction. Show reconciliation differences before saving. Item-level reporting can be added later without creating one note for each line.</li>
+<li><strong>Product.</strong> One note per product code with filterable and calculable properties. Keep name, brand, ingredients, source and retrieval date. Normalize nutrition to 100 g or 100 mL and retain the source basis. A serving calculation requires compatible units. Converting mL to g requires known density. Treat missing values as empty and preserve verified zeroes. Keep user edits when refreshing from a provider.</li>
+<li><strong>Plugin.</strong> Reuse note properties and note creation. Separate image capture, decoding, source lookups and vault writes. Validate project destination and mapping bindings in ZIP. Notes enter the ZIP according to the selected package scope.</li>
+<li><strong>Storage.</strong> Keep destination settings and notes within Projects Plus. Process camera frames in memory. Saving a photo is a separate action. Catalogue requests send the product code and service headers. A full receipt lookup sends fiscal identifiers only when explicitly requested through an enabled provider. Keep provider credentials outside project settings and ZIP exports. Keep frames, codes and transaction contents out of diagnostic logs.</li>
+</ul>
+<h2 id="mobile-prototype-and-acceptance">Mobile prototype and acceptance</h2>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Exit check</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>S0 · Camera</td>
+<td>Test the rear camera via <code>getUserMedia</code> in Obsidian on a physical iPhone and Android device. Cover permission grant and refusal, orientation, background and resume, and release of the camera on close. Verify the same screen supports image selection and typed input. WebKit documents host app requirements. <a href="https://webkit.org/blog/11353/mediarecorder-api/">WebKit</a></td>
+</tr>
+<tr>
+<td>S1 · Decode and save</td>
+<td>Decode a receipt QR and EAN/UPC locally from a camera or photo. Compare platform format support and local decoders by license, bundle size and speed. Include poor lighting, multiple codes, damaged QR, duplicates, path collisions and failed writes. Cancelling before saving never creates an unintended note.</td>
+</tr>
+<tr>
+<td>S2 · Product and serving</td>
+<td>Test known, unknown and incomplete products, offline use, rescanning and serving calculations in grams and millilitres. Include local brands. Measure product match rate separately from nutrition completeness.</td>
+</tr>
+<tr>
+<td>S3 · Full receipt</td>
+<td>Compare imported items, quantities and totals with redacted originals. Compare electronic import with on-device OCR. Verify the automated provider&#39;s terms and coverage across retailers before shipping that integration. Keep an explicit <strong>Items missing</strong> state until the items are available.</td>
+</tr>
+</tbody></table>
+<p>Target an in-Obsidian tool for filling and creating notes, a product note and a purchase note with a visible completeness status. Decide on automatic item retrieval by QR and OS-widget launch after the prototypes.</p>
+<p>The scanner accepts electronic receipts from a file or pasted JSON. This includes a successful Proverka Cheka response with the receipt in <code>data.json</code>. When a QR code was read first, the scanner checks the fiscal details, operation and total before showing the preview. Import runs inside Obsidian. Direct lookup still needs verification with a user&#39;s API token, including error handling and the provider&#39;s rules for storing receipts sent through the API. <a href="https://proverkacheka.com/example/check.html.php">Provider response example</a> · <a href="https://proverkacheka.com/uslugi-a9">API access</a></p>
+<p class="doc-source"><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/docs/plan-3.7.4-scanner.md">Page source ↗</a></p></article></main>
+<footer class="site-footer"><a class="wordmark" href="../en.html">Projects Plus</a><p>An open-source project by Park Pavel. Based on Obsidian Projects by Marcus Olsson.</p><div><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/LICENSE">Apache-2.0</a><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/NOTICE">Attribution</a><a href="https://web.tribute.tg/d/Sh6">♡ Support the project</a><a href="https://github.com/ParkPavel/obs-projects-plus/issues">Feedback</a></div></footer>
+<aside class="search-panel" aria-label="Search documentation"><label for="doc-search">Search documentation</label><div class="search-input-wrap"><input id="doc-search" type="search" placeholder="Search…" autocomplete="off" aria-controls="search-results"><kbd>/</kbd></div><ul id="search-results" hidden></ul><p id="search-status" role="status" aria-live="polite" data-empty="No matches. Try “calendar”, “formula” or “source”."></p></aside>
+</body></html>

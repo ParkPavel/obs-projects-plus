@@ -76,7 +76,7 @@ export class NotePropertiesManager {
     this.refs.push(ws.on("layout-change", resync));
     this.refs.push(ws.on("file-open", resync));
     this.refs.push(ws.on("active-leaf-change", resync));
-    this.sync();
+    if (ws.layoutReady !== false) this.sync();
   }
 
   /** Coalesce a sync to the next macrotask (post-processor / re-render hooks). */

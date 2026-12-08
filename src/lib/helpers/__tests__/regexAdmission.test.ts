@@ -19,6 +19,31 @@ test("a timed-out partial score is not reported as a proven unsafe pattern", () 
   check.mockReturnValue({ safe: false, error: "timedOut", score: { infinite: true } });
   expect(compileSafeRegex("^(cat|dog)+partial$")).toMatchObject({ ok: false, issue: "unverified" });
 });
+test("a single group of literal alternatives works without the timed analyzer", () => {
+  check.mockReturnValue({ safe: false, error: "timedOut", score: { infinite: false, value: 1 } });
+  for (const pattern of ["^(Deploy|Fix)", "^(?:Встреча|Звонок)$"]) {
+    expect(compileSafeRegex(pattern).ok).toBe(true);
+  }
+  expect(check).not.toHaveBeenCalled();
+  expect(compileSafeRegex("^(Deploy|Fi.)")).toMatchObject({ ok: false, issue: "unverified" });
+  expect(check).toHaveBeenCalledTimes(1);
+});
+test("an anchored field prefix with one digit suffix keeps its capture even if the analyzer times out", () => {
+  check.mockReturnValue({ safe: false, error: "timedOut", score: { infinite: false, value: 1 } });
+  const result = compileSafeRegex("weight(\\d+)", "", { fullMatch: true });
+  if (!result.ok) throw new Error("Expected a numbered field pattern");
+  expect(result.regex.exec("weight12")?.[1]).toBe("12");
+  expect(result.regex.test("bodyweight12")).toBe(false);
+  const alternatives = compileSafeRegex("(?:mass|weight)(\\d+)", "", { fullMatch: true });
+  if (!alternatives.ok) throw new Error("Expected literal alternatives for numbered fields");
+  expect(alternatives.regex.exec("mass3")?.[1]).toBe("3");
+  expect(alternatives.regex.exec("weight12")?.[1]).toBe("12");
+  expect(alternatives.regex.test("bodymass3")).toBe(false);
+  expect(alternatives.regex.test("mass3notes")).toBe(false);
+  expect(check).not.toHaveBeenCalled();
+  expect(compileSafeRegex("weight(\\d+)[0-9]", "", { fullMatch: true })).toMatchObject({ ok: false, issue: "unverified" });
+  expect(compileSafeRegex("(?:ma.s|weight)(\\d+)", "", { fullMatch: true })).toMatchObject({ ok: false, issue: "unverified" });
+});
 test("a transient inconclusive analysis is cached briefly and can be retried after its deadline", () => {
   const clock = jest.spyOn(performance, "now").mockReturnValue(0);
   check.mockReturnValue({ safe: false, error: "timedOut", score: { infinite: false, value: 1 } });

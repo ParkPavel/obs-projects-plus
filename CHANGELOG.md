@@ -8,6 +8,17 @@ Downloadable versions and their publication dates are listed in
 The version in [manifest.json](https://github.com/ParkPavel/obs-projects-plus/blob/main/manifest.json) identifies this source tree; it does not
 mean that a new release has been published.
 
+## 3.7.4
+
+- Scan from note actions or the new-note form. Read receipt QR and EAN/UPC codes from the camera, a photo or typed input.
+- Import receipt items from JSON, use the optional offline OCR pack for paper receipts, or explicitly request item details with your own Proverka Cheka token. Preview how receipt values map to your properties before writing.
+- Look up products in the vault or on demand in Open Food Facts. Calculate serving nutrition when the source provides values per 100 g or 100 mL.
+- Set a reminder default per calendar view, override it per note, and export upcoming reminders as `.ics`. Reminders follow rescheduled events and can sync through the note after opt-in on each device.
+- Rename notes from their properties panel, open source notes from the compact Agenda, and review context-based property suggestions when creating a note.
+- Reuse date and number formatters on cards, reduce work when editing calendar drafts, and fix dashboard tooltip and note-properties focus errors.
+
+Obsidian must be running for plugin reminders. Desktop banners depend on device settings. Phones show alerts inside Obsidian. [3.7.4 guide and platform support](docs/release-3.7.4.md)
+
 ## 3.7.3
 
 - Visible configuration copies, immutable snapshots and optional outbound synchronization; data.json remains authoritative.

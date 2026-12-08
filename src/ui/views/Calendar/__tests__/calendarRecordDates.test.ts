@@ -2,6 +2,14 @@ import { processCalendarData } from "../processor";
 import { DataFieldType } from "src/lib/dataframe/dataframe";
 import dayjs from "dayjs";
 import { createCalendarDraft, draftRecord, draftMapping } from "../draft/calendarDraft";
+import { calendarEventReminderMapping } from "../calendarReminderRules";
+
+test("the reminder uses the same end-only record and its configured time", () => {
+  const record = { id: "Event.md", values: { visit: "", finish: "2026-12-05", finishTime: "14:30" } };
+  expect(calendarEventReminderMapping(record, {
+    startDateField: "visit", endDateField: "finish", endTimeField: "finishTime", timezone: "Asia/Irkutsk",
+  }, [])).toEqual({ dateField: "finish", timeField: "finishTime", timezone: "Asia/Irkutsk" });
+});
 
 test("a filename-mapped draft keeps its start date without a synthetic name property", () => {
   const ctl = createCalendarDraft();

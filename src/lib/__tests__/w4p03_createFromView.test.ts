@@ -6,13 +6,27 @@
  * checkbox or number condition gave nothing, an «or» wrote every branch, and
  * a group was ignored.
  */
-import { getFilterValuesFromConditions, prefillConditions } from "src/lib/helpers";
-import type { FilterCondition, FilterDefinition } from "src/settings/settings";
+import { getFilterValuesFromConditions, prefillConditions, suggestNoteProperties } from "src/lib/helpers";
+import { DEFAULT_PROJECT, type FilterCondition, type FilterDefinition, type ProjectDefinition } from "src/settings/settings";
 
 const cond = (field: string, operator: FilterCondition["operator"], value?: string, enabled = true): FilterCondition =>
   ({ field, operator, ...(value !== undefined ? { value } : {}), enabled }) as FilterCondition;
 
 describe("getFilterValuesFromConditions", () => {
+  it("combines definite source and view values without resolving conflicts for the user", () => {
+    const project: ProjectDefinition = {
+      ...DEFAULT_PROJECT, id: "source", name: "Source",
+      dataSource: { kind: "native-query", config: {
+        from: { kind: "folder", path: "Notes", recursive: true },
+        where: { conjunction: "and", conditions: [
+          cond("team", "is", "A"), cond("type", "is", "visit"), cond("archived", "is-not-checked"),
+        ] },
+      } },
+    };
+    expect(suggestNoteProperties([cond("type", "is", "call"), cond("rooms", "eq", "2")], [], project))
+      .toEqual({ team: "A", archived: false, rooms: 2 });
+    expect(suggestNoteProperties([], [], project, "team")).toEqual({ type: "visit", archived: false });
+  });
   it("does not choose one of conflicting required values or disabled conditions", () => {
     expect(getFilterValuesFromConditions([cond("type", "is", "client"), cond("type", "is", "visit"), cond("type", "is", "visit"), cond("off", "is", "x", false), cond("paid", "is-not-checked")])).toEqual({ paid: false });
   });

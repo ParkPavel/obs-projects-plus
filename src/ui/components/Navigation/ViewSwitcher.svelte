@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { scrollHorizontalFromWheel } from "src/ui/actions/scrollHorizontalFromWheel";
   import { Icon } from "obsidian-svelte";
   import { i18n } from "src/lib/stores/i18n";
   import { customViews } from "src/lib/stores/customViews";
@@ -181,22 +182,8 @@
     resizeObserver = null;
   });
   
-  // v7.3: Wheel scroll for pointer devices (mouse/trackpad) - not touch
   function handleWheel(event: WheelEvent) {
-    if (!viewSwitcherElement || $isTouchDevice) return; // Only on pointer devices
-    
-    // Always handle wheel on pointer devices (hovering = intent to scroll)
-    const isHorizontalWheel = Math.abs(event.deltaX) > Math.abs(event.deltaY);
-    
-    event.preventDefault();
-    
-    if (isHorizontalWheel) {
-      // Horizontal trackpad scroll
-      viewSwitcherElement.scrollLeft += event.deltaX;
-    } else {
-      // Vertical wheel over horizontal menu = horizontal scroll
-      viewSwitcherElement.scrollLeft += event.deltaY;
-    }
+    if (viewSwitcherElement && !$isTouchDevice) scrollHorizontalFromWheel(viewSwitcherElement, event);
   }
 </script>
 
@@ -383,7 +370,7 @@
     line-height: 1.1;
     text-overflow: ellipsis;
     overflow: hidden;
-    max-width: 5.625rem;
+    max-width: 8rem;
   }
 
   /* Icons only mode */
@@ -401,7 +388,7 @@
     }
     .view-item span {
       font-size: 0.625rem;
-      max-width: 3rem;
+      max-width: 5rem;
     }
   }
 
@@ -417,11 +404,9 @@
     }
   }
 
-  /* The narrow cap above was 3rem at a 0.625rem label, about eight
-     characters. Held in em so the larger label keeps the same count. */
   @media (pointer: coarse) and (max-width: 30rem) {
     .view-item span {
-      max-width: 4.8em;
+      max-width: 7em;
     }
   }
 </style>

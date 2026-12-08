@@ -214,6 +214,7 @@ export class DataApi {
     body?: string,
     defaults?: Record<string, Optional<DataValue>>,
     onPrepared?: (record: DataRecord) => void,
+    completeContent?: (content: string) => string,
   ): Promise<void> {
     // Every creation path, including the general create-note command, crosses
     // this boundary. A view may display only the reconciled record below.
@@ -271,8 +272,9 @@ export class DataApi {
     // incomplete file when the second write failed, blocking a safe retry.
     const prepared = doUpdateRecord(content, fields, record, undefined, defaults);
     if (E.isLeft(prepared)) throw prepared.left;
+    const complete = completeContent ? completeContent(prepared.right) : prepared.right;
     onPrepared?.(record);
-    await this.fileSystem.create(record.id, prepared.right);
+    await this.fileSystem.create(record.id, complete);
   }
 
   updateFile(

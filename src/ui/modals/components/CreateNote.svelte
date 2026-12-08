@@ -15,7 +15,9 @@
   import { app } from "src/lib/stores/obsidian";
   import { settings } from "src/lib/stores/settings";
   import type { ProjectDefinition } from "src/settings/settings";
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
+  import { openNoteScanner } from "src/ui/noteScanner/noteScannerModal";
+  import type { ScanDraft } from "src/lib/noteScanner/scannedCode";
 
   let inputRef: HTMLInputElement;
 
@@ -26,7 +28,8 @@
   export let onSave: (
     name: string,
     templatePath: string,
-    project: ProjectDefinition
+    project: ProjectDefinition,
+    scan?: ScanDraft
   ) => void | Promise<unknown>;
 
   let templatePath = project.templates.at(0) ?? "";
@@ -38,13 +41,28 @@
   // here and the typed name and choices stay for another try.
   let saving = false;
   let saveError = "";
+  let scan: ScanDraft | undefined;
+  let alive = true;
+  onDestroy(() => { alive = false; });
+
+  function scanDraft(event: MouseEvent) {
+    const projectId = project.id;
+    openNoteScanner($app, {
+      label: project.name,
+      current: scan ?? { fields: {} },
+      schema: () => $settings.projects.find(item => item.id === projectId)?.fieldConfig ?? project.fieldConfig,
+      accept: draft => { scan = draft; },
+      isWritable: () => alive && !saving && project.id === projectId,
+    }, event.currentTarget as HTMLElement | null ?? undefined);
+  }
 
   async function submit() {
     if (saving || nameError) return;
     saving = true;
     saveError = "";
     try {
-      await onSave(name, templatePath, project);
+      if (scan) await onSave(name, templatePath, project, scan);
+      else await onSave(name, templatePath, project);
     } catch (error) {
       saveError = $i18n.t("modals.note.create.save-error", {
         message: error instanceof Error ? error.message : String(error),
@@ -147,6 +165,7 @@
           on:change={({ detail: id }) => {
             const res = $settings.projects.find((w) => w.id === id);
             if (res) {
+              if (project.id !== res.id) scan = undefined;
               project = res;
             }
           }}
@@ -170,6 +189,14 @@
         />
       </SettingItem>
     {/if}
+    <SettingItem
+      name={$i18n.t("note-scanner.title")}
+      description={scan ? $i18n.t("note-scanner.draft-ready") : ""}
+    >
+      <Button disabled={saving} on:click={scanDraft}>
+        {$i18n.t("note-scanner.open")}
+      </Button>
+    </SettingItem>
   </ModalContent>
   <ModalButtonGroup>
     <Button

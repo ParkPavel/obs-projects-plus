@@ -10,6 +10,7 @@ import { interpolateTemplate } from "src/lib/templates/interpolate";
 
 import CreateNote from "./components/CreateNote.svelte";
 import type { ProjectDefinition } from "src/settings/settings";
+import type { ScanDraft } from "src/lib/noteScanner/scannedCode";
 
 export interface CreateNoteContext {
   /** Context date for template substitution (e.g., clicked date in calendar) */
@@ -99,7 +100,8 @@ export class CreateNoteModal extends Modal {
     readonly onSave: (
       name: string,
       templatePath: string,
-      project: ProjectDefinition
+      project: ProjectDefinition,
+      scan?: ScanDraft
     ) => void | Promise<unknown>,
     /** Optional context for template interpolation (date/time from calendar) */
     readonly context?: CreateNoteContext
@@ -126,9 +128,11 @@ export class CreateNoteModal extends Modal {
         onSave: async (
           name: string,
           templatePath: string,
-          project: ProjectDefinition
+          project: ProjectDefinition,
+          scan?: ScanDraft
         ) => {
-          await this.onSave(name, templatePath, project);
+          if (scan) await this.onSave(name, templatePath, project, scan);
+          else await this.onSave(name, templatePath, project);
           this.close();
         },
       },

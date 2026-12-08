@@ -14,13 +14,13 @@ Each record remains a Markdown file. Fields such as status, date, and assignee l
 
 Dashboard formulas add calculated columns to the data shown in a view. They are read-only and do not write formula results to the source notes.
 
-## Release 3.7.3 and what's next
+## What's new in 3.7.4
 
-**3.7.3 — settings synchronization, backups and ZIP project packages.** Keep data.json authoritative; use a visible folder for verified copies and AI editing, with optional notes and attachments in transfer packages.
+**Set reminders from your calendar.** Choose a default for each calendar view and adjust it on individual notes. Use the reminder center to test desktop banners or export upcoming reminders as an `.ics` file.
 
-**3.7.4 — mobile widgets and reminders.** Explore compact project elements, native OS integration and notification delivery on selected devices.
+**Fill notes from receipts and product codes.** Scan with a camera, use a photo, or enter a code. Review the receipt items or product data and map values to your own properties before saving.
 
-Use **Settings → Projects Plus → Projects** to manage, export or import projects. [3.7.3 transfer guide](docs/development-3.7.3.md) · [3.7.4 research](docs/plan-3.7.4.md).
+[3.7.4 guide and platform support](docs/release-3.7.4.md) · [Project ZIPs and settings backups](docs/development-3.7.3.md).
 
 ## Updating from an older version
 

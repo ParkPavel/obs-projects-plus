@@ -12,6 +12,7 @@ import type {
 } from "src/settings/settings";
 import { i18n } from "src/lib/stores/i18n";
 import { preferenceChoice, preferenceNumber } from "./preferenceFields";
+import { productCatalogueAllowed, setProductCatalogueAllowed } from "src/lib/noteScanner/cataloguePreference";
 
 /**
  * ProjectsSettingTab builds the plugin settings tab.
@@ -122,6 +123,17 @@ export class ProjectsSettingTab extends PluginSettingTab {
             });
           })
       );
+
+    new Setting(containerEl)
+      .setName(t("note-scanner.catalogue-setting"))
+      .setDesc(t("note-scanner.catalogue-setting-desc"))
+      .addToggle(toggle => toggle.setValue(productCatalogueAllowed()).onChange(allowed => {
+        if (owner === this.displayRevision) setProductCatalogueAllowed(allowed);
+      }));
+
+    new Setting(containerEl).setName(t("reminders.centre"))
+      .addButton(button => button.setButtonText(t("reminders.centre"))
+        .onClick(() => this.plugin.openReminderCentre()));
 
     new Setting(containerEl)
       .setName(get(i18n).t("settings.front-matter.heading"))

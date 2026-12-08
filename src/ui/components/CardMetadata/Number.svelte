@@ -1,3 +1,7 @@
+<script context="module" lang="ts">
+  const formatter = new Intl.NumberFormat();
+</script>
+
 <script lang="ts">
   import {
     DataFieldType,
@@ -11,5 +15,5 @@
 </script>
 
 {#if field.type === DataFieldType.Number && !field.repeated && typeof value === "number"}
-  {Intl.NumberFormat().format(value)}
+  {formatter.format(value)}
 {/if}

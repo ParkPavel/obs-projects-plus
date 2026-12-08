@@ -1,18 +1,22 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
   import TextField from "src/ui/components/fields/TextField.svelte";
+  import NoteSuggestions from "./NoteSuggestions.svelte";
   import { i18n } from "src/lib/stores/i18n";
   import { app } from "src/lib/stores/obsidian";
   import { initialNoteName, noteNameProblem } from "src/ui/modals/createNoteModal";
   import type { ProjectDefinition } from "src/settings/settings";
+  import type { SuggestedNoteProperties } from "src/lib/helpers";
 
   export let project: ProjectDefinition;
   export let onSave: (
     name: string,
     templatePath: string,
-    project: ProjectDefinition
+    project: ProjectDefinition,
+    approved?: SuggestedNoteProperties,
   ) => void | Promise<unknown>;
   export let onCancel: () => void;
+  export let suggestions: SuggestedNoteProperties | undefined = undefined;
 
   let name = initialNoteName(project);
   let templatePath = project.templates[0] ?? "";
@@ -20,6 +24,7 @@
   let saving = false;
   let saveError = "";
   let alive = true;
+  let excluded: string[] = [];
   onDestroy(() => { alive = false; });
 
   $: nameProblem = noteNameProblem($app, project, name);
@@ -35,7 +40,12 @@
     saving = true;
     saveError = "";
     try {
-      await onSave(value.trim(), templatePath, project);
+      if (suggestions) {
+        const approved = Object.fromEntries(Object.entries(suggestions).filter(([key]) => !excluded.includes(key)));
+        await onSave(value.trim(), templatePath, project, approved);
+      } else {
+        await onSave(value.trim(), templatePath, project);
+      }
     } catch (error) {
       if (!alive) return;
       saveError = $i18n.t("modals.note.create.save-error", {
@@ -93,6 +103,10 @@
         {/each}
       </select>
     </div>
+  {/if}
+  {#if suggestions}
+    <NoteSuggestions entries={Object.entries(suggestions)} {excluded} disabled={saving}
+      toggle={(key, included) => { excluded = included ? excluded.filter(name => name !== key) : [...excluded, key]; }} />
   {/if}
   {#if nameProblem || saveError}
     <span class="ppp-note-draft-error" role="alert">{saveError || nameProblem}</span>

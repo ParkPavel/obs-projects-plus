@@ -65,6 +65,9 @@
   import ChipsEditor from "./ChipsEditor.svelte";
   import { createWriteQueue } from "./writeQueue";
   import { createUsedValuesCache } from "./usedValuesCache";
+  import { openNoteScanner } from "src/ui/noteScanner/noteScannerModal";
+  import { openNoteReminder } from "src/ui/reminders/reminders";
+  import { isValidPath } from "src/lib/obsidian";
   import { templateFoldersOf } from "src/lib/suggestions/valueSuggestions";
   import {
     dateToCellText,
@@ -107,6 +110,12 @@
   let overlay: NoteOverlay = EMPTY_OVERLAY;
   let showHidden = false;
   let collapsed = false;
+  let noteNameField: TextField | null = null;
+  let noteNameTrigger: HTMLButtonElement;
+  let editingNoteName = false;
+  let noteNameDraft = "";
+  let noteNameError = "";
+  let savingNoteName = false;
   let editingKey: string | null = null;
   let editingType: PropertyType | null = null;
   let editError: string | null = null;
@@ -730,9 +739,50 @@
     openContextMenu(ownedMenu(items), event.currentTarget as HTMLElement, app);
   }
 
+  async function beginNoteRename(): Promise<void> {
+    if (readonly || !isCurrent()) return;
+    noteNameDraft = file.basename;
+    noteNameError = "";
+    editingNoteName = true;
+    await tick();
+    noteNameField?.select();
+  }
+
+  async function endNoteRename(): Promise<void> {
+    editingNoteName = false;
+    await tick();
+    if (isCurrent()) noteNameTrigger?.focus({ preventScroll: true });
+  }
+
+  async function saveNoteName(): Promise<void> {
+    if (savingNoteName || readonly || !isCurrent() || noteNameField?.isComposing()) return;
+    const name = noteNameDraft.trim();
+    if (name === file.basename) { void endNoteRename(); return; }
+    if (!name || name.startsWith(".") || /[\\/:*?"<>|\u0000-\u001f]|\.$/.test(name) ||
+      /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name) || !isValidPath(name)) {
+      noteNameError = t("note-rename.invalid");
+      return;
+    }
+    const separator = ownerPath.lastIndexOf("/");
+    const destination = ownerPath.slice(0, separator + 1) + name + "." + file.extension;
+    savingNoteName = true;
+    try {
+      const applied = await persist(async (ownerApp, target) => {
+        if (!isCurrent() || ownerApp.vault.getAbstractFileByPath(ownerPath) !== target) return false;
+        const existing = ownerApp.vault.getAbstractFileByPath(destination);
+        if (existing && existing !== target) return false;
+        await ownerApp.fileManager.renameFile(target, destination);
+        return true;
+      });
+      if (applied) void endNoteRename();
+      else if (isCurrent()) noteNameError = t("note-rename.failed");
+    } finally { savingNoteName = false; }
+  }
+
   function blockMenu(event: MouseEvent): void {
     event.preventDefault();
     event.stopPropagation();
+    const anchor = event.currentTarget as HTMLElement;
     const items: ContextMenuEntry[] = [
       {
         title: showHidden
@@ -743,6 +793,23 @@
         disabled: !showHidden && hiddenCount === 0,
         onClick: () => {
           showHidden = !showHidden;
+        },
+      },
+      {
+        title: t("note-rename.title"),
+        icon: "pencil",
+        onClick: () => void beginNoteRename(),
+      },
+      {
+        title: t("note-scanner.title"),
+        icon: "scan-line",
+        onClick: () => scanNote(anchor),
+      },
+      {
+        title: t("reminders.edit"),
+        icon: "bell",
+        onClick: () => {
+          if (isCurrent()) openNoteReminder(app, file, undefined, () => isCurrent() && !readonly);
         },
       },
       {
@@ -759,6 +826,12 @@
       },
     ];
     openContextMenu(ownedMenu(readonly ? items.slice(0, 1) : items), event.currentTarget as HTMLElement, app);
+  }
+
+  function scanNote(anchor: HTMLElement) {
+    if (isCurrent() && !readonly) {
+      openNoteScanner(app, { file, isWritable: () => isCurrent() && !readonly }, anchor);
+    }
   }
 
   $: if (readonly) retireEditors();
@@ -834,14 +907,56 @@
       <Icon name={collapsed ? "chevron-right" : "chevron-down"} size="sm" />
       {t("views.visualizer.block.title")}
     </button>
-    <button
-      type="button"
-      class="ppp-note-props__icon clickable-icon"
-      aria-label={t("views.visualizer.block.options")}
-      title={t("views.visualizer.block.options")}
-      on:click={blockMenu}
-    ><Icon name="more-horizontal" size="sm" /></button>
+    <div class="ppp-note-props__head-actions">
+      {#if !readonly}
+        <button
+          type="button"
+          bind:this={noteNameTrigger}
+          class="ppp-note-props__icon clickable-icon"
+          aria-label={t("note-rename.title")}
+          aria-expanded={editingNoteName}
+          title={t("note-rename.title")}
+          on:click={() => void beginNoteRename()}
+        ><Icon name="pencil" size="sm" /></button>
+        <button
+          type="button"
+          class="ppp-note-props__icon clickable-icon"
+          aria-label={t("note-scanner.title")}
+          title={t("note-scanner.title")}
+          on:click={(event) => scanNote(event.currentTarget)}
+        ><Icon name="scan-line" size="sm" /></button>
+      {/if}
+      <button
+        type="button"
+        class="ppp-note-props__icon clickable-icon"
+        aria-label={t("views.visualizer.block.options")}
+        title={t("views.visualizer.block.options")}
+        on:click={blockMenu}
+      ><Icon name="more-horizontal" size="sm" /></button>
+    </div>
   </header>
+
+  {#if editingNoteName && !readonly}
+    <div class="ppp-note-props__note-name">
+      <TextField
+        bind:this={noteNameField}
+        value={file.basename}
+        ariaLabel={t("note-rename.title")}
+        error={Boolean(noteNameError)}
+        disabled={savingNoteName}
+        on:input={(event) => { noteNameDraft = event.detail; noteNameError = ""; }}
+        on:commit={(event) => { if (event.detail.reason === "enter") void saveNoteName(); }}
+        on:cancel={() => void endNoteRename()}
+      />
+      <div class="ppp-note-props__head-actions">
+        <button type="button" disabled={savingNoteName} on:click={() => void endNoteRename()}>{t("common.cancel")}</button>
+        <button type="button" class="mod-cta" disabled={savingNoteName} on:click={() => void saveNoteName()}>{t("modals.note.edit.save")}</button>
+      </div>
+      {#if noteNameError}
+        <div class="ppp-note-props__error" role="alert">{noteNameError}</div>
+      {/if}
+    </div>
+  {/if}
 
   {#if !collapsed}
     <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
@@ -1127,6 +1242,21 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.6em;
+  }
+  .ppp-note-props__note-name {
+    display: grid;
+    gap: var(--size-4-2);
+    min-inline-size: 0;
+    margin-block-end: var(--size-4-2);
+    padding: var(--size-4-2);
+    border-radius: var(--radius-m);
+    background: var(--background-secondary);
+  }
+  .ppp-note-props__note-name > .ppp-note-props__head-actions { justify-content: flex-end; }
+  .ppp-note-props__head-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.2em;
   }
   .ppp-note-props__title {
     display: inline-flex;

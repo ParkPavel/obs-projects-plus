@@ -4,15 +4,13 @@
 
 The [changelog](CHANGELOG.md) lists what has shipped. Each roadmap track lists its priorities in order.
 
-## Latest release · 3.7.3
+## Version 3.7.4
 
-Version 3.7.3 adds ZIP project transfer, project templates, and settings synchronization and backups
-in a visible vault folder. See the [project transfer guide](docs/development-3.7.3.md).
+The [3.7.4 guide](docs/release-3.7.4.md) covers the scanner, calendar reminders and delivery by platform. See the [3.7.3 project transfer guide](docs/development-3.7.3.md) for ZIP packages, templates, and backups.
 
-## Next version · 3.7.4
+## Open work
 
-The next priority is to evaluate which mobile widgets and event reminders are feasible on iOS and
-Android. See the [research plan](docs/plan-3.7.4.md). The tracks below cover longer-term work.
+System widgets, native mobile reminders and automatic sync with online calendars remain open. For a calendar app that can already deliver reminders, 3.7.4 exports an `.ics` file for manual import.
 
 ## Principles that do not change
 
