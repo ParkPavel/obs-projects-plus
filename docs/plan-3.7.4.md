@@ -4,7 +4,7 @@
 
 [Architecture, entry points, settings and platforms](architecture-3.7.4.md)
 
-Status: **research plan following the 3.7.3 release**. Platform support depends on the prototype results.
+This is the original research plan. See the [3.7.4 release guide](release-3.7.4.md) for the shipped workflows and platform support.
 
 ## Goal and scope
 

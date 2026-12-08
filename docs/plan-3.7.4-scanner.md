@@ -2,7 +2,7 @@
 
 [Русский](plan-3.7.4-scanner-RU.md) · [3.7.4 plan](plan-3.7.4.md) · [Architecture and entry points](architecture-3.7.4.md)
 
-Draft specification. The scanner is a shared Projects Plus note tool. A home-screen shortcut is part of the native widget investigation.
+This is the design specification. For the scanner in the finished version, follow the [3.7.4 release guide](release-3.7.4.md).
 
 ## User flow
 

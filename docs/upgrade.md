@@ -2,6 +2,8 @@
 
 [Русский](upgrade-RU.md) · [User guide](user-guide-EN.md)
 
+For 3.7.4, see [setting up the scanner and reminders](release-3.7.4.md). The optional OCR pack is installed from the scanner and has its own release ZIP.
+
 Use the three assets from **one published release**: `main.js`, `manifest.json` and `styles.css`. A development build or a successful automated test run does not establish that a version has passed testing on your device. Read that release's notes before installing it.
 
 ## Before updating

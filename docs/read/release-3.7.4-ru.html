@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Projects Plus 3.7.4"><meta name="color-scheme" content="light dark">
+<meta name="referrer" content="strict-origin-when-cross-origin"><title>Projects Plus 3.7.4 · Projects Plus</title>
+<meta property="og:type" content="website"><meta property="og:title" content="Projects Plus 3.7.4"><meta property="og:description" content="Projects Plus 3.7.4"><meta property="og:url" content="https://parkpavel.github.io/obs-projects-plus/read/release-3.7.4-ru.html"><meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://parkpavel.github.io/obs-projects-plus/read/release-3.7.4-ru.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/site.css">
+<script type="module" src="../assets/site.js"></script></head>
+<body data-prefix="../" data-language="ru"><a class="skip-link" href="#main">К содержимому</a>
+<header class="site-header"><a class="wordmark" href="../index.html" aria-label="Projects Plus"><span class="brand-icon" aria-hidden="true">P<span>+</span></span>Projects Plus</a>
+<nav aria-label="Основная навигация"><a href="../index.html#ideas">Сад идей</a><a href="../read/user-guide.html">Документация</a><a href="../index.html#screenshots">Скриншоты</a><a class="nav-support" href="https://web.tribute.tg/d/Sh6">♡ Поддержать</a><a class="language" href="../read/release-3.7.4.html" hreflang="en">English</a><a class="nav-github" href="https://github.com/ParkPavel/obs-projects-plus">GitHub ↗</a></nav></header>
+<main id="main" class="doc-layout"><aside class="doc-sidebar"><a href="../index.html">← Все возможности</a><strong>На этой странице</strong><nav aria-label="На этой странице"><a href="#сканирование-чеков-и-продуктов">Сканирование чеков и продуктов</a><a href="#календарь-agenda-и-напоминания">Календарь, Agenda и напоминания</a></nav></aside><article class="doc-article"><p class="doc-version">Документация исходного кода; установленный выпуск может отличаться.</p><h1 id="projects-plus-374">Projects Plus 3.7.4</h1>
+<p><a href="../read/release-3.7.4.html">English</a> · <a href="../read/upgrade-ru.html">Установка и откат</a> · <a href="../read/changelog-ru.html">История изменений</a></p>
+<p>В этой версии можно заполнять заметки со сканера, настраивать напоминания для календарного вида и переименовывать заметки прямо из панели свойств.</p>
+<h2 id="сканирование-чеков-и-продуктов">Сканирование чеков и продуктов</h2>
+<ol>
+<li>Выберите <strong>Заполнить сканером</strong> в свойствах заметки, в доступных действиях заметки или в форме создания. Начните с автоопределения. Если камер несколько, выберите нужную. Поддержка автофокуса зависит от камеры. Если съёмка не получается, выберите фотографию или введите код вручную.</li>
+<li>Для кассового QR проверьте считанные реквизиты. Позиции можно получить из файла или вставленного JSON электронного чека, распознать по фото бумажного чека либо запросить онлайн через «Проверку чека» со своим API-токеном. Онлайн-запрос передаёт сервису фискальные реквизиты и токен. Фотография и заметка остаются на устройстве.</li>
+<li>Для товара с EAN или UPC проверьте совпадение с карточкой в хранилище или явно запросите Open Food Facts. Данные о составе и питательной ценности зависят от карточки товара. КБЖУ на порцию вычисляется при наличии значений на 100 г или 100 мл и подходящей единицы порции.</li>
+<li>В <strong>Переносе в мои свойства</strong> выберите свойства назначения и формат значений. Проверьте предпросмотр и подтвердите запись. Сопоставления можно запомнить на текущем устройстве.</li>
+</ol>
+<p>Для локального распознавания позиций скачайте <code>projects-plus-receipt-ocr-v1.zip</code> из <a href="https://github.com/ParkPavel/obs-projects-plus/releases">файлов выпуска</a>. После чтения кассового QR откройте <strong>Позиции бумажного чека</strong> и выберите <strong>Установить пакет OCR</strong>. Пакет устанавливается один раз на хранилище. Сверьте распознанные позиции с чеком перед записью, особенно если итоговые суммы расходятся.</p>
+<h2 id="календарь-agenda-и-напоминания">Календарь, Agenda и напоминания</h2>
+<p>В настройках нужного календарного вида задайте <strong>Напоминание календаря</strong>, например за 15 минут. Правило действует на заметки с конкретным временем, которые входят в этот вид. Если событие подходит нескольким видам, используется самое раннее напоминание. Через действие <strong>Напомнить</strong> можно выбрать собственный срок, отключить напоминание на этом устройстве или вернуть правило вида. Для события с относительным напоминанием срок пересчитывается при переносе.</p>
+<p>При создании события проверьте дату, время, напоминание и предложенные свойства перед сохранением. Источник, выбранная дата и однозначные условия могут предложить значения для новой заметки. В краткой повестке можно открыть исходную запись. Чтобы переименовать заметку, откройте её свойства и выберите <strong>Переименовать заметку</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Канал</th>
+<th>Как работает</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Внутри Obsidian</td>
+<td>Сигнал и история доступны в центре <strong>Напоминания</strong> при работающем Obsidian. Через <strong>Синхронизировать через заметку</strong> отдельное правило можно передать устройствам, которые явно подключились к нему и получили заметку.</td>
+</tr>
+<tr>
+<td>Системный баннер на ПК</td>
+<td>В центре <strong>Напоминания</strong> откройте <strong>Доставка уведомлений</strong> и отправьте тестовый баннер. На Windows проверьте разрешение для Obsidian, звук и режим «Не беспокоить». Obsidian должен работать, в том числе если окно свёрнуто.</td>
+</tr>
+<tr>
+<td>iPhone и Android</td>
+<td>Напоминания показываются внутри Obsidian. Системные баннеры от плагина и доставка после закрытия Obsidian в этом выпуске отсутствуют.</td>
+</tr>
+<tr>
+<td>Приложение календаря</td>
+<td>Через <strong>Системный календарь → Экспортировать .ics</strong> передайте предстоящие напоминания календарю. Проверьте импорт и оповещения в том приложении. После изменения в Projects Plus обновите события в календаре вручную.</td>
+</tr>
+</tbody></table>
+<p>Системные виджеты и автоматическая синхронизация с онлайн-календарями остаются в <a href="../read/roadmap-ru.html">дорожной карте</a>. <a href="../read/development-3.7.3-ru.html">Перенос проектов и резервные копии настроек</a> доступны через <strong>Настройки → Projects Plus → Проекты</strong>.</p>
+<p class="doc-source"><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/docs/release-3.7.4-RU.md">Исходник страницы ↗</a></p></article></main>
+<footer class="site-footer"><a class="wordmark" href="../index.html">Projects Plus</a><p>Открытый проект Park Pavel. Основан на Obsidian Projects Маркуса Олссона.</p><div><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/LICENSE">Apache-2.0</a><a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/NOTICE">Attribution</a><a href="https://web.tribute.tg/d/Sh6">♡ Поддержать проект</a><a href="https://github.com/ParkPavel/obs-projects-plus/issues">Обратная связь</a></div></footer>
+<aside class="search-panel" aria-label="Поиск по документации"><label for="doc-search">Поиск по документации</label><div class="search-input-wrap"><input id="doc-search" type="search" placeholder="Поиск…" autocomplete="off" aria-controls="search-results"><kbd>/</kbd></div><ul id="search-results" hidden></ul><p id="search-status" role="status" aria-live="polite" data-empty="Ничего не найдено. Попробуйте «календарь», «formula» или «источник»."></p></aside>
+</body></html>

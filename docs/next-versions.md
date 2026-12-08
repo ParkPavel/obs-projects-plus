@@ -2,7 +2,7 @@
 
 [Русский](next-versions-RU.md) · [Roadmap](../ROADMAP.md)
 
-Version 3.7.3 is available. The [project transfer guide](development-3.7.3.md) explains how to use it. Version 3.7.4 is planned.
+The [3.7.3 project transfer guide](development-3.7.3.md) and [3.7.4 scanner and reminders guide](release-3.7.4.md) describe how to use these versions.
 
 ## 3.7.3: synchronization, backups and project exchange
 
@@ -16,11 +16,9 @@ A mirror exposes current settings, and versioned backups support recovery of ear
 
 ## 3.7.4 · Project tools on desktop and mobile
 
-Explore compact project views, system widgets and event reminders on selected computers and phones. Test background behaviour, permissions, data refresh and integration on Windows, macOS, iOS and Android. Verify notifications inside Obsidian, system banners with Obsidian running, and delivery after it closes.
+Version 3.7.4 adds scanning for receipt and product notes, calendar-view reminder defaults, note overrides, desktop banners while Obsidian is running, and manual calendar export. See the [guide and platform support](release-3.7.4.md).
 
-[3.7.4 research plan](plan-3.7.4.md).
-
-The proposed [receipt and product scanner](plan-3.7.4-scanner.md) will use available receipt data to fill purchase notes and barcode lookups to fill ingredient and nutrition records.
+System widgets, native phone notifications, and automatic calendar sync remain on the [roadmap](../ROADMAP.md).
 
 ## Contribute a scenario
 

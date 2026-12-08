@@ -4,17 +4,13 @@
 
 The [changelog](CHANGELOG.md) lists what has shipped. Each roadmap track lists its priorities in order.
 
-## Latest release · 3.7.3
+## Version 3.7.4
 
-Version 3.7.3 adds ZIP project transfer, project templates, and settings synchronization and backups
-in a visible vault folder. See the [project transfer guide](docs/development-3.7.3.md).
+The [3.7.4 guide](docs/release-3.7.4.md) covers the scanner, calendar reminders and delivery by platform. See the [3.7.3 project transfer guide](docs/development-3.7.3.md) for ZIP packages, templates, and backups.
 
-## Next version · 3.7.4
+## Open work
 
-The next priority is to evaluate desktop and mobile widgets and event reminders. See the
-[research plan](docs/plan-3.7.4.md). The tracks below cover longer-term work.
-
-The proposed [receipt and product scanner](docs/plan-3.7.4-scanner.md) works inside Obsidian and creates purchase notes and product records with ingredients and nutrition.
+System widgets, native mobile reminders and automatic sync with online calendars remain open. For a calendar app that can already deliver reminders, 3.7.4 exports an `.ics` file for manual import.
 
 ## Principles that do not change
 

@@ -9,7 +9,7 @@
 <body data-prefix="../" data-language="en"><a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><a class="wordmark" href="../en.html" aria-label="Projects Plus"><span class="brand-icon" aria-hidden="true">P<span>+</span></span>Projects Plus</a>
 <nav aria-label="Main navigation"><a href="../en.html#ideas">Garden of ideas</a><a href="../read/user-guide-en.html">Documentation</a><a href="../en.html#screenshots">Screenshots</a><a class="nav-support" href="https://web.tribute.tg/d/Sh6">♡ Support</a><a class="language" href="../read/changelog-ru.html" hreflang="ru">Русский</a><a class="nav-github" href="https://github.com/ParkPavel/obs-projects-plus">GitHub ↗</a></nav></header>
-<main id="main" class="doc-layout"><aside class="doc-sidebar"><a href="../en.html">← Explore the plugin</a><strong>On this page</strong><nav aria-label="On this page"><a href="#374-in-development">3.7.4 — in development</a><a href="#373">3.7.3</a><a href="#372-2026-11-14">3.7.2 — 2026-11-14</a><a href="#370-2026-10-05">3.7.0 — 2026-10-05</a><a href="#363-2026-09-28">3.6.3 — 2026-09-28</a><a href="#362-2026-09-28">3.6.2 — 2026-09-28</a><a href="#361-2026-09-28">3.6.1 — 2026-09-28</a><a href="#360-2026-09-27">3.6.0 — 2026-09-27</a><a href="#360-alpha">3.6.0-alpha</a><a href="#earlier-versions">Earlier versions</a></nav></aside><article class="doc-article"><p class="doc-version">Documentation follows the source code; an installed release may differ.</p><h1 id="changelog">Changelog</h1>
+<main id="main" class="doc-layout"><aside class="doc-sidebar"><a href="../en.html">← Explore the plugin</a><strong>On this page</strong><nav aria-label="On this page"><a href="#374">3.7.4</a><a href="#373">3.7.3</a><a href="#372-2026-11-14">3.7.2 — 2026-11-14</a><a href="#370-2026-10-05">3.7.0 — 2026-10-05</a><a href="#363-2026-09-28">3.6.3 — 2026-09-28</a><a href="#362-2026-09-28">3.6.2 — 2026-09-28</a><a href="#361-2026-09-28">3.6.1 — 2026-09-28</a><a href="#360-2026-09-27">3.6.0 — 2026-09-27</a><a href="#360-alpha">3.6.0-alpha</a><a href="#earlier-versions">Earlier versions</a></nav></aside><article class="doc-article"><p class="doc-version">Documentation follows the source code; an installed release may differ.</p><h1 id="changelog">Changelog</h1>
 <blockquote>
 <p><a href="../read/changelog-ru.html">Русский</a> · English</p>
 </blockquote>
@@ -18,14 +18,16 @@ Downloadable versions and their publication dates are listed in
 <a href="https://github.com/ParkPavel/obs-projects-plus/releases">GitHub Releases</a>.
 The version in <a href="https://github.com/ParkPavel/obs-projects-plus/blob/main/manifest.json">manifest.json</a> identifies this source tree; it does not
 mean that a new release has been published.</p>
-<h2 id="374-in-development">3.7.4 — in development</h2>
+<h2 id="374">3.7.4</h2>
 <ul>
 <li>Scan from note actions or the new-note form. Read receipt QR and EAN/UPC codes from the camera, a photo or typed input.</li>
-<li>Import items from electronic receipt JSON by choosing a file or pasting it, with fiscal detail matching and a message when totals differ.</li>
+<li>Import receipt items from JSON, use the optional offline OCR pack for paper receipts, or explicitly request item details with your own Proverka Cheka token. Preview how receipt values map to your properties before writing.</li>
 <li>Look up products in the vault or on demand in Open Food Facts. Calculate serving nutrition when the source provides values per 100 g or 100 mL.</li>
-<li>Open the source note from the compact Agenda. Reminders follow rescheduled events and can sync through the note after explicit opt-in on each device.</li>
+<li>Set a reminder default per calendar view, override it per note, and export upcoming reminders as <code>.ics</code>. Reminders follow rescheduled events and can sync through the note after opt-in on each device.</li>
+<li>Rename notes from their properties panel, open source notes from the compact Agenda, and review context-based property suggestions when creating a note.</li>
+<li>Reuse date and number formatters on cards, reduce work when editing calendar drafts, and fix dashboard tooltip and note-properties focus errors.</li>
 </ul>
-<p>Reminders are delivered while Obsidian is open. OS widgets, delivery after closing Obsidian and automatic item lookup from a receipt QR are still open. <a href="../read/plan-3.7.4.html">3.7.4 plan</a></p>
+<p>Obsidian must be running for plugin reminders. Desktop banners depend on device settings. Phones show alerts inside Obsidian. <a href="../read/release-3.7.4.html">3.7.4 guide and platform support</a></p>
 <h2 id="373">3.7.3</h2>
 <ul>
 <li><p>Visible configuration copies, immutable snapshots and optional outbound synchronization; data.json remains authoritative.</p>

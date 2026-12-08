@@ -12,6 +12,7 @@ views. Choose the guide that matches your task — each one exists in both langu
 
 | Задача / Task | Русский | English |
 |---|---|---|
+| Сканировать записи и настроить напоминания / Scan into notes and set reminders | [Руководство 3.7.4](release-3.7.4-RU.md) | [3.7.4 guide](release-3.7.4.md) |
 | Переносить проекты и восстанавливать настройки / Transfer projects and restore settings | [Руководство 3.7.3](development-3.7.3-RU.md) | [3.7.3 guide](development-3.7.3.md) |
 | Возможности и миграция 3.7.2 / Release and migration | [Выпуск 3.7.2](release-3.7.2-RU.md) | [Release 3.7.2](release-3.7.2.md) |
 | Установить и начать / Install and start | [Обзор](../README-RU.md) | [Overview](../README.md) |
@@ -22,11 +23,11 @@ views. Choose the guide that matches your task — each one exists in both langu
 | Взять шаблоны заметок / Use note templates | [Шаблоны](../templates/README.md) | [Templates](../templates/README.md) |
 | Узнать, что изменилось / See what changed | [Изменения](../CHANGELOG-RU.md) | [Changelog](../CHANGELOG.md) |
 
-## Следующий цикл / Next cycle
+## Проектирование и история / Design and history
 
 | Задача / Task | Русский | English |
 | --- | --- | --- |
-| От выпуска 3.7.3 к планам 3.7.4 / From the 3.7.3 release to 3.7.4 | [Обзор цикла](next-versions-RU.md) | [Cycle overview](next-versions.md) |
+| Итоги циклов 3.7.3 и 3.7.4 / Cycles 3.7.3 and 3.7.4 | [Обзор](next-versions-RU.md) | [Overview](next-versions.md) |
 | Виджеты и уведомления на ПК и телефоне / Desktop and mobile widgets and reminders | [План 3.7.4](plan-3.7.4-RU.md) | [3.7.4 plan](plan-3.7.4.md) |
 | Точки входа и настройки / Entry points and settings | [Архитектура 3.7.4](architecture-3.7.4-RU.md) | [3.7.4 architecture](architecture-3.7.4.md) |
 | Сканировать чеки и продукты / Scan receipts and products | [Спецификация сканера](plan-3.7.4-scanner-RU.md) | [Scanner specification](plan-3.7.4-scanner.md) |

@@ -2,7 +2,7 @@
 
 [Русский](architecture-3.7.4-RU.md) · [3.7.4 plan](plan-3.7.4.md) · [Scanner data sources](plan-3.7.4-scanner.md)
 
-Draft for implementation planning. The entry-point map comes from the 3.7.3 source. Camera support, system widgets and background delivery need real-device prototypes.
+This is the original architecture specification. The entry-point map comes from the 3.7.3 source. See the [3.7.4 release guide](release-3.7.4.md) for the implemented workflows and platform support.
 
 ## Entry points and user flow
 

@@ -2,6 +2,8 @@
 
 [Русский](iteration-3.7.4-RU.md)
 
+This record describes intermediate builds. See the [3.7.4 release guide](release-3.7.4.md) for the final scanner and reminder workflows.
+
 The Git checkpoint `checkpoint/3.7.4-desktop-tested` preserves `b1762fd0`. Desktop testing of candidate `b2e49215` exercised PNG scanning, YAML, nutrition fields and delivery within Obsidian. It also exposed an Agenda reminder that missed an event whose only mapped date was the end date.
 
 ## Reminders
